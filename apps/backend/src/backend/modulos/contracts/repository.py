@@ -1,34 +1,29 @@
 import uuid
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from .schema.empresas_schema import (
-    TipoEmpresaEnum,
-    Empresa_FromRequest_Schema,
-    Empresa_UpdateRequest_Schema,
-    Empresa_StatusRequest_Schema,
-    Empresa_FromDB_Schema,
-    EmpresaResumo_FromDB_Schema,
-    EmpresaLite_FromDB_Schema,
-)
-
+from .models import Contrato, Empresa, itens_contratuais
 from .schema.contratos_schema import (
-    Contrato_FromRequest_Schema,
-    Contrato_UpdateRequest_Schema,
-    Contrato_StatusRequest_Schema,
     Contrato_FromDB_Schema,
-    ContratoResumo_FromDB_Schema,
+    Contrato_FromRequest_Schema,
+    Contrato_StatusRequest_Schema,
+    Contrato_UpdateRequest_Schema,
 )
-
-from .schema.itensContratuais_schemas import (
+from .schema.empresas_schema import (
+    Empresa_FromDB_Schema,
+    Empresa_FromRequest_Schema,
+    Empresa_StatusRequest_Schema,
+    Empresa_UpdateRequest_Schema,
+    EmpresaResumo_FromDB_Schema,
+    TipoEmpresaEnum,
+)
+from .schema.itens_contratuais_schemas import (
+    ItemContratual_FromDB_Schema,
     ItemContratual_FromRequest_Schema,
     ItemContratual_UpdateRequest_Schema,
-    ItemContratual_StatusRequest_Schema,
-    ItemContratual_FromDB_Schema,
 )
-
-from .models import Empresa, Contrato, itens_contratuais
 
 
 class EmpresaRepo:

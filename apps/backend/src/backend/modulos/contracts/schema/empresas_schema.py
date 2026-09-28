@@ -1,9 +1,9 @@
+import re
 import uuid
 from datetime import datetime
 from enum import Enum
-from pydantic import BaseModel, Field, field_validator, EmailStr
-import re
 
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class TipoEmpresaEnum(str, Enum):
