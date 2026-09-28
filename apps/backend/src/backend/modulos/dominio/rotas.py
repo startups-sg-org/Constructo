@@ -29,6 +29,7 @@ from .esquemas import (
     MarcoLer,
     PavimentoCriar,
     ProgressoEtapaLer,
+    ProgressoLocalLer,
     ProgressoMarcoLer,
     TaxonomiaConfigurar,
     TaxonomiaLer,
@@ -45,6 +46,7 @@ from .servicos import (
     buscar_empreendimento,
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_etapa,
+    calcular_progresso_local,
     concluir_progresso,
     configurar_taxonomia,
     criar_empreendimento,
@@ -68,6 +70,7 @@ from .servicos import (
     vincular_gestor,
 )
 
+progresso_router = APIRouter(prefix="/api/admin/locais", tags=["progresso"])
 router = APIRouter(prefix="/empreendimentos", tags=["empreendimentos"])
 
 
@@ -538,3 +541,30 @@ async def cadastrar_unidade(
         )
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@progresso_router.get("/{local_id}/progresso", response_model=ProgressoLocalLer)
+async def consultar_progresso_local(
+    local_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    local = await session.get(LocalObra, local_id)
+    if local is None:
+        raise HTTPException(status_code=404, detail="Local não encontrado")
+    await _exigir_acesso_ao_empreendimento(session, usuario, local.empreendimento_id)
+    try:
+        resumo = await calcular_progresso_local(session, local.id)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return {
+        "local": {"id": local.id, "nome": local.nome, "tipo": local.tipo},
+        "progresso": resumo["percentual"],
+        "total_marcos": resumo["total_marcos"],
+        "concluidos": resumo["concluidos"],
+        "em_andamento": resumo["em_andamento"],
+        "nao_iniciados": resumo["nao_iniciados"],
+        "quantidade_pavimentos": resumo["quantidade_pavimentos"],
+        "quantidade_unidades": resumo["quantidade_unidades"],
+        "progresso_por_etapa": resumo["progresso_por_etapa"],
+    }

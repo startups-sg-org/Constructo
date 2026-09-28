@@ -390,6 +390,34 @@ class ProgressoEtapaLer(BaseModel):
     percentual: int
 
 
+class ProgressoEtapaResumoLer(BaseModel):
+    etapa_id: int
+    nome: str
+    total_marcos: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    percentual: int
+
+
+class LocalProgressoLer(BaseModel):
+    id: int
+    nome: str
+    tipo: TipoLocal
+
+
+class ProgressoLocalLer(BaseModel):
+    local: LocalProgressoLer
+    progresso: int
+    total_marcos: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    quantidade_pavimentos: int
+    quantidade_unidades: int
+    progresso_por_etapa: list[ProgressoEtapaResumoLer]
+
+
 class EvidenciaCriar(BaseModel):
     progresso_marco_id: int
     arquivo_url: str = Field(min_length=1, max_length=1000)
