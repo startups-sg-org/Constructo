@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import EstadoVazio from "../../../componentes/EstadoVazio/EstadoVazio";
+import ProgressOverview from "../../../componentes/ProgressOverview/ProgressOverview";
 import type { LocalSelecionado } from "../../../features/empreendimentos/localSelecionado";
 import LocationForm from "./LocationForm";
 import "./LocationDetails.css";
@@ -74,6 +75,7 @@ export default function LocationDetails({ selecao, empreendimentoNome }: Locatio
                             ))}
                         </ol>
                     </div>
+                    <ProgressOverview localId={selecao.local.id} />
                     <button
                         className="botao secundario estrutura-fisica__editar-local"
                         type="button"

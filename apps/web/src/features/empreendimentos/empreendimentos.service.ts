@@ -43,6 +43,34 @@ export type Taxonomia = {
     etapas?: Etapa[];
 };
 
+export type ProgressoEtapa = {
+    etapa_id: number;
+    nome: string;
+    percentual: number;
+    total_marcos: number;
+    concluidos: number;
+    em_andamento: number;
+    nao_iniciados: number;
+};
+
+export type ProgressoLocal = {
+    local: Pick<LocalObra, "id" | "nome" | "tipo">;
+    progresso: number;
+    total_marcos: number;
+    concluidos: number;
+    em_andamento: number;
+    nao_iniciados: number;
+    quantidade_pavimentos: number;
+    quantidade_unidades: number;
+    progresso_por_etapa: ProgressoEtapa[];
+};
+
+export function obterProgressoLocal(localId: number, options?: ServiceRequestOptions) {
+    return apiRequest<ProgressoLocal>(`/api/admin/locais/${localId}/progresso`, {
+        signal: options?.signal,
+    });
+}
+
 export function obterTaxonomia(empreendimentoId: number, options?: ServiceRequestOptions) {
     return apiRequest<Taxonomia>(`/empreendimentos/${empreendimentoId}/taxonomia`, {
         signal: options?.signal,
