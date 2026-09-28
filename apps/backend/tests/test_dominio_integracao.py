@@ -513,6 +513,15 @@ def test_calcula_progresso_da_etapa_com_subetapas_e_reabertura():
                         tipo=TipoLocal.UNIDADE,
                     ),
                 )
+                await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=pavimento.id,
+                        nome="705",
+                        tipo=TipoLocal.UNIDADE,
+                    ),
+                )
                 etapa = await criar_etapa(
                     session, EtapaCriar(taxonomia_id=taxonomia.id, nome="Estrutura")
                 )
@@ -564,6 +573,13 @@ def test_calcula_progresso_da_etapa_com_subetapas_e_reabertura():
                 assert [item["nome"] for item in unidade_resumo["progresso_por_etapa"]] == [
                     "Estrutura", "Acabamentos"
                 ]
+                pavimento_resumo = await calcular_progresso_local(session, pavimento.id)
+                assert pavimento_resumo["quantidade_unidades"] == 2
+                assert pavimento_resumo["total_marcos"] == 6
+                assert pavimento_resumo["concluidos"] == 1
+                assert pavimento_resumo["em_andamento"] == 1
+                assert pavimento_resumo["nao_iniciados"] == 4
+                assert pavimento_resumo["percentual"] == 17
                 await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
                 reaberto = await calcular_progresso_etapa(
                     session, etapa.id, unidade.id, usuario_id=gestor.id

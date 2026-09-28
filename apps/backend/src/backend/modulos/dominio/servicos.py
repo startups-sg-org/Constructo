@@ -746,10 +746,20 @@ def _resumir_marcos(
 
 
 async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict[str, object]:
-    """Calcula o progresso de uma unidade a partir de todos os marcos de sua taxonomia."""
+    """Calcula o progresso de uma unidade ou o agregado de um pavimento."""
     local = await _exigir(session, LocalObra, local_id)
-    if local.tipo != TipoLocal.UNIDADE:
-        raise ValueError("O local não é uma unidade")
+    if local.tipo == TipoLocal.UNIDADE:
+        unidade_ids = [local.id]
+    elif local.tipo == TipoLocal.PAVIMENTO:
+        unidade_ids = list(
+            await session.scalars(
+                select(LocalObra.id).where(
+                    LocalObra.parent_id == local.id, LocalObra.tipo == TipoLocal.UNIDADE
+                )
+            )
+        )
+    else:
+        raise ValueError("O local não é uma unidade ou pavimento")
 
     taxonomia = await session.scalar(
         select(Taxonomia).where(Taxonomia.empreendimento_id == local.empreendimento_id)
@@ -774,14 +784,13 @@ async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict
                 )
             )
 
-    unidade_ids = [local.id]
     marco_ids = [marco.id for marco in marcos]
     progressos = []
-    if marco_ids:
+    if unidade_ids and marco_ids:
         progressos = list(
             await session.scalars(
                 select(ProgressoMarco).where(
-                    ProgressoMarco.local_obra_id == local.id,
+                    ProgressoMarco.local_obra_id.in_(unidade_ids),
                     ProgressoMarco.marco_id.in_(marco_ids),
                 )
             )
@@ -812,7 +821,11 @@ async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict
                 **_resumir_marcos(unidade_ids, ids_marcos_etapa, estados),
             }
         )
-    return {**resumo, "progresso_por_etapa": progresso_por_etapa}
+    return {
+        **resumo,
+        "quantidade_unidades": len(unidade_ids),
+        "progresso_por_etapa": progresso_por_etapa,
+    }
 
 
 async def criar_publicacao(
