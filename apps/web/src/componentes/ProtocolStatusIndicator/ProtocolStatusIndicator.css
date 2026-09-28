@@ -1,0 +1,27 @@
+.protocol-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    color: #475569;
+}
+
+.protocol-status__badge {
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.protocol-status--completo .protocol-status__badge { color: #15803d; background: #f0fdf4; }
+.protocol-status--incompleto .protocol-status__badge { color: #b45309; background: #fffbeb; }
+.protocol-status--sem_protocolo .protocol-status__badge { color: #64748b; background: #f8fafc; }
+
+.protocol-status__quantidade { font-size: 0.9rem; font-weight: 650; }
+.protocol-status__pendencias { flex-basis: 100%; font-size: 0.88rem; }
+.protocol-status__pendencias summary { cursor: pointer; font-weight: 650; }
+.protocol-status__pendencias ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+

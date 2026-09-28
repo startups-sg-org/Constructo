@@ -26,6 +26,7 @@ const itensNavegacao: ItemNavegacao[] = [
     { rotulo: "Home", rota: "/admin", icone: IconeHome, exato: true },
     { rotulo: "Usuários", rota: "/admin/usuarios", icone: IconeUsuarios },
     { rotulo: "Empreendimentos", rota: "/admin/obras", icone: IconeObras },
+    { rotulo: "Protocolos", rota: "/admin/protocolos", icone: IconeContratos },
     { rotulo: "Contratos", rota: "/admin/contratos", icone: IconeContratos },
     { rotulo: "Medições", rota: "/admin/medicoes", icone: IconeMedicoes }
 ];
