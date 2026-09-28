@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from backend.modulos.usuarios.modelos import Usuario
 
@@ -16,13 +17,19 @@ from .esquemas import (
     EtapaAtualizar,
     EtapaCriar,
     EvidenciaCriar,
+    EvidenciaRegistrar,
+    ItemProtocoloAtualizar,
+    ItemProtocoloCriar,
     LocalAtualizar,
     LocalCriar,
     LocalHierarquiaLer,
     LocalLer,
     MarcoAtualizar,
     MarcoCriar,
+    MarcoProtocoloVincular,
     ProgressoMarcoCriar,
+    ProtocoloEvidenciaAtualizar,
+    ProtocoloEvidenciaCriar,
     PublicacaoCriar,
     TaxonomiaConfigurar,
     TaxonomiaCriar,
@@ -33,9 +40,11 @@ from .modelos import (
     Etapa,
     Evidencia,
     HistoricoProgressoMarco,
+    ItemProtocolo,
     LocalObra,
     Marco,
     ProgressoMarco,
+    ProtocoloEvidencia,
     Publicacao,
     PublicacaoEvidencia,
     Taxonomia,
@@ -44,6 +53,7 @@ from .modelos import (
 )
 from .regras import (
     EstadoMarco,
+    EstadoProtocolo,
     Papel,
     TipoLocal,
     calcular_progresso,
@@ -523,9 +533,16 @@ async def listar_marcos(session: AsyncSession, etapa_id: int) -> list[Marco]:
     return list(
         (
             await session.scalars(
-                select(Marco).where(Marco.etapa_id == etapa_id).order_by(Marco.ordem, Marco.id)
+                select(Marco)
+                .where(Marco.etapa_id == etapa_id)
+                .options(
+                    selectinload(Marco.protocolo_evidencia).selectinload(ProtocoloEvidencia.itens)
+                )
+                .order_by(Marco.ordem, Marco.id)
             )
-        ).all()
+        )
+        .unique()
+        .all()
     )
 
 
@@ -557,6 +574,207 @@ async def vincular_gestor(
     session.add(vinculo)
     await session.flush()
     return vinculo
+
+
+class ProtocoloIncompletoError(ValueError):
+    def __init__(self, pendencias: list[str]):
+        self.pendencias = pendencias
+        super().__init__("Não foi possível concluir o marco. Pendências: " + "; ".join(pendencias))
+
+
+async def criar_protocolo_evidencia(
+    session: AsyncSession, dados: ProtocoloEvidenciaCriar
+) -> ProtocoloEvidencia:
+    protocolo = ProtocoloEvidencia(**dados.model_dump(), itens=[])
+    session.add(protocolo)
+    await session.flush()
+    return await buscar_protocolo_evidencia(session, protocolo.id)
+
+
+async def buscar_protocolo_evidencia(
+    session: AsyncSession, protocolo_id: int
+) -> ProtocoloEvidencia:
+    protocolo = await session.scalar(
+        select(ProtocoloEvidencia)
+        .where(ProtocoloEvidencia.id == protocolo_id)
+        .execution_options(populate_existing=True)
+        .options(selectinload(ProtocoloEvidencia.itens))
+    )
+    if protocolo is None:
+        raise ValueError("Protocolo de evidências inexistente")
+    return protocolo
+
+
+async def listar_protocolos_evidencia(session: AsyncSession) -> list[ProtocoloEvidencia]:
+    return list(
+        (
+            await session.scalars(
+                select(ProtocoloEvidencia)
+                .options(selectinload(ProtocoloEvidencia.itens))
+                .order_by(ProtocoloEvidencia.nome, ProtocoloEvidencia.id)
+            )
+        )
+        .unique()
+        .all()
+    )
+
+
+async def atualizar_protocolo_evidencia(
+    session: AsyncSession,
+    protocolo_id: int,
+    dados: ProtocoloEvidenciaAtualizar,
+) -> ProtocoloEvidencia:
+    protocolo = await buscar_protocolo_evidencia(session, protocolo_id)
+    for campo, valor in dados.model_dump(exclude_unset=True).items():
+        setattr(protocolo, campo, valor)
+    protocolo.atualizado_em = datetime.now(UTC)
+    await session.flush()
+    return protocolo
+
+
+async def criar_item_protocolo(
+    session: AsyncSession, protocolo_id: int, dados: ItemProtocoloCriar
+) -> ItemProtocolo:
+    await _exigir(session, ProtocoloEvidencia, protocolo_id)
+    item = ItemProtocolo(protocolo_id=protocolo_id, **dados.model_dump())
+    session.add(item)
+    await session.flush()
+    await session.refresh(item)
+    return item
+
+
+async def atualizar_item_protocolo(
+    session: AsyncSession,
+    protocolo_id: int,
+    item_id: int,
+    dados: ItemProtocoloAtualizar,
+) -> ItemProtocolo:
+    item = await session.scalar(
+        select(ItemProtocolo)
+        .where(ItemProtocolo.id == item_id, ItemProtocolo.protocolo_id == protocolo_id)
+        .with_for_update()
+    )
+    if item is None:
+        raise ValueError("Item não pertence ao protocolo")
+    for campo, valor in dados.model_dump(exclude_unset=True).items():
+        setattr(item, campo, valor)
+    item.atualizado_em = datetime.now(UTC)
+    await session.flush()
+    await session.refresh(item)
+    return item
+
+
+async def remover_item_protocolo(session: AsyncSession, protocolo_id: int, item_id: int) -> None:
+    item = await session.scalar(
+        select(ItemProtocolo).where(
+            ItemProtocolo.id == item_id,
+            ItemProtocolo.protocolo_id == protocolo_id,
+        )
+    )
+    if item is None:
+        raise ValueError("Item não pertence ao protocolo")
+    await session.delete(item)
+    await session.flush()
+
+
+async def vincular_protocolo_ao_marco(
+    session: AsyncSession,
+    marco_id: int,
+    dados: MarcoProtocoloVincular,
+) -> Marco:
+    marco = await session.scalar(select(Marco).where(Marco.id == marco_id).with_for_update())
+    if marco is None:
+        raise ValueError("Marco inexistente")
+    if dados.protocolo_evidencia_id is not None:
+        await _exigir(session, ProtocoloEvidencia, dados.protocolo_evidencia_id)
+    marco.protocolo_evidencia_id = dados.protocolo_evidencia_id
+    await session.flush()
+    return marco
+
+
+async def consultar_protocolo_do_marco(
+    session: AsyncSession, marco_id: int
+) -> ProtocoloEvidencia | None:
+    marco = await _exigir(session, Marco, marco_id)
+    if marco.protocolo_evidencia_id is None:
+        return None
+    return await buscar_protocolo_evidencia(session, marco.protocolo_evidencia_id)
+
+
+async def avaliar_protocolo_do_progresso(
+    session: AsyncSession, progresso_id: int
+) -> dict[str, object]:
+    progresso = await session.scalar(
+        select(ProgressoMarco)
+        .where(ProgressoMarco.id == progresso_id)
+        .execution_options(populate_existing=True)
+        .options(
+            selectinload(ProgressoMarco.marco)
+            .selectinload(Marco.protocolo_evidencia)
+            .selectinload(ProtocoloEvidencia.itens)
+        )
+    )
+    if progresso is None:
+        raise ValueError("Progresso inexistente")
+
+    protocolo = progresso.marco.protocolo_evidencia
+    if protocolo is None:
+        return {
+            "estado": EstadoProtocolo.SEM_PROTOCOLO,
+            "protocolo": None,
+            "quantidade_registrada": 0,
+            "quantidade_minima": 0,
+            "quantidade_atendida": True,
+            "itens": [],
+            "itens_obrigatorios_pendentes": [],
+            "pendencias": [],
+        }
+
+    evidencias = list(
+        (
+            await session.scalars(
+                select(Evidencia).where(Evidencia.progresso_marco_id == progresso_id)
+            )
+        ).all()
+    )
+    contagem_por_item: dict[int, int] = {}
+    for evidencia in evidencias:
+        if evidencia.item_protocolo_id is not None:
+            contagem_por_item[evidencia.item_protocolo_id] = (
+                contagem_por_item.get(evidencia.item_protocolo_id, 0) + 1
+            )
+
+    itens = [
+        {
+            "id": item.id,
+            "nome": item.nome,
+            "descricao": item.descricao,
+            "obrigatorio": item.obrigatorio,
+            "ordem": item.ordem,
+            "concluido": contagem_por_item.get(item.id, 0) > 0,
+            "evidencias_registradas": contagem_por_item.get(item.id, 0),
+        }
+        for item in protocolo.itens
+    ]
+    pendentes = [item for item in itens if item["obrigatorio"] and not item["concluido"]]
+    quantidade = len(evidencias)
+    quantidade_atendida = quantidade >= protocolo.quantidade_minima
+    pendencias = []
+    if not quantidade_atendida:
+        pendencias.append(
+            f"quantidade mínima: {quantidade} de {protocolo.quantidade_minima} evidências"
+        )
+    pendencias.extend(f"item obrigatório sem evidência: {item['nome']}" for item in pendentes)
+    return {
+        "estado": EstadoProtocolo.COMPLETO if not pendencias else EstadoProtocolo.INCOMPLETO,
+        "protocolo": protocolo,
+        "quantidade_registrada": quantidade,
+        "quantidade_minima": protocolo.quantidade_minima,
+        "quantidade_atendida": quantidade_atendida,
+        "itens": itens,
+        "itens_obrigatorios_pendentes": pendentes,
+        "pendencias": pendencias,
+    }
 
 
 async def vincular_comprador(
@@ -607,8 +825,13 @@ async def criar_progresso(session: AsyncSession, dados: ProgressoMarcoCriar) -> 
 
 
 async def alterar_estado(
-    session: AsyncSession, progresso_id: int, novo: EstadoMarco, *, agora: datetime | None = None,
-    usuario_id: int | None = None, observacao: str | None = None
+    session: AsyncSession,
+    progresso_id: int,
+    novo: EstadoMarco,
+    *,
+    agora: datetime | None = None,
+    usuario_id: int | None = None,
+    observacao: str | None = None,
 ) -> ProgressoMarco:
     progresso = await session.scalar(
         select(ProgressoMarco).where(ProgressoMarco.id == progresso_id).with_for_update()
@@ -628,14 +851,16 @@ async def alterar_estado(
         progresso.concluido_em = instante
     progresso.status = novo
     if usuario_id is not None:
-        session.add(HistoricoProgressoMarco(
-            progresso_marco_id=progresso.id,
-            status_anterior=anterior,
-            status_novo=novo,
-            alterado_por=usuario_id,
-            alterado_em=instante,
-            observacao=observacao,
-        ))
+        session.add(
+            HistoricoProgressoMarco(
+                progresso_marco_id=progresso.id,
+                status_anterior=anterior,
+                status_novo=novo,
+                alterado_por=usuario_id,
+                alterado_em=instante,
+                observacao=observacao,
+            )
+        )
     await session.flush()
     await session.refresh(progresso)
     return progresso
@@ -647,7 +872,9 @@ async def iniciar_progresso(
     progresso = await _exigir(session, ProgressoMarco, progresso_id)
     if not await pode_gerir_empreendimento_do_progresso(session, usuario_id, progresso):
         raise ValueError("Usuário não pode alterar este progresso")
-    return await alterar_estado(session, progresso_id, EstadoMarco.EM_ANDAMENTO, usuario_id=usuario_id)
+    return await alterar_estado(
+        session, progresso_id, EstadoMarco.EM_ANDAMENTO, usuario_id=usuario_id
+    )
 
 
 async def concluir_progresso(
@@ -656,6 +883,9 @@ async def concluir_progresso(
     progresso = await _exigir(session, ProgressoMarco, progresso_id)
     if not await pode_gerir_empreendimento_do_progresso(session, usuario_id, progresso):
         raise ValueError("Usuário não pode alterar este progresso")
+    status_protocolo = await avaliar_protocolo_do_progresso(session, progresso_id)
+    if status_protocolo["estado"] == EstadoProtocolo.INCOMPLETO:
+        raise ProtocoloIncompletoError(status_protocolo["pendencias"])
     # A máquina de estados exige EM_ANDAMENTO e preserva iniciado_em.
     return await alterar_estado(session, progresso_id, EstadoMarco.CONCLUIDO, usuario_id=usuario_id)
 
@@ -667,7 +897,9 @@ async def reabrir_progresso(
     if not await pode_gerir_empreendimento_do_progresso(session, usuario_id, progresso):
         raise ValueError("Usuário não pode alterar este progresso")
     # A máquina de estados restringe a reabertura a CONCLUIDO -> EM_ANDAMENTO.
-    return await alterar_estado(session, progresso_id, EstadoMarco.EM_ANDAMENTO, usuario_id=usuario_id)
+    return await alterar_estado(
+        session, progresso_id, EstadoMarco.EM_ANDAMENTO, usuario_id=usuario_id
+    )
 
 
 async def listar_historico_progresso(
@@ -676,9 +908,13 @@ async def listar_historico_progresso(
     progresso = await _exigir(session, ProgressoMarco, progresso_id)
     if not await pode_gerir_empreendimento_do_progresso(session, usuario_id, progresso):
         raise ValueError("Usuário não pode consultar este progresso")
-    return list(await session.scalars(select(HistoricoProgressoMarco).where(
-        HistoricoProgressoMarco.progresso_marco_id == progresso_id
-    ).order_by(HistoricoProgressoMarco.alterado_em, HistoricoProgressoMarco.id)))
+    return list(
+        await session.scalars(
+            select(HistoricoProgressoMarco)
+            .where(HistoricoProgressoMarco.progresso_marco_id == progresso_id)
+            .order_by(HistoricoProgressoMarco.alterado_em, HistoricoProgressoMarco.id)
+        )
+    )
 
 
 async def calcular_progresso_etapa(
@@ -705,9 +941,13 @@ async def calcular_progresso_etapa(
     ids = [marco.id for marco in marcos]
     progressos = []
     if ids:
-        progressos = list(await session.scalars(select(ProgressoMarco).where(
-            ProgressoMarco.local_obra_id == local_id, ProgressoMarco.marco_id.in_(ids)
-        )))
+        progressos = list(
+            await session.scalars(
+                select(ProgressoMarco).where(
+                    ProgressoMarco.local_obra_id == local_id, ProgressoMarco.marco_id.in_(ids)
+                )
+            )
+        )
     estados = {progresso.marco_id: EstadoMarco(progresso.status) for progresso in progressos}
     total = len(marcos)
     concluidos = sum(estados.get(marco_id) == EstadoMarco.CONCLUIDO for marco_id in ids)
@@ -715,9 +955,13 @@ async def calcular_progresso_etapa(
     nao_iniciados = total - concluidos - em_andamento
     percentual = round(100 * concluidos / total) if total else 0
     return {
-        "etapa_id": etapa_id, "local_obra_id": local_id, "total_marcos": total,
-        "concluidos": concluidos, "em_andamento": em_andamento,
-        "nao_iniciados": nao_iniciados, "percentual": max(0, min(100, percentual)),
+        "etapa_id": etapa_id,
+        "local_obra_id": local_id,
+        "total_marcos": total,
+        "concluidos": concluidos,
+        "em_andamento": em_andamento,
+        "nao_iniciados": nao_iniciados,
+        "percentual": max(0, min(100, percentual)),
     }
 
 
@@ -908,10 +1152,33 @@ async def registrar_evidencia(session: AsyncSession, dados: EvidenciaCriar) -> E
     progresso = await _exigir(session, ProgressoMarco, dados.progresso_marco_id)
     if not await pode_gerir_empreendimento_do_progresso(session, dados.usuario_id, progresso):
         raise ValueError("Evidência requer gestor autorizado")
+    if dados.item_protocolo_id is not None:
+        item = await _exigir(session, ItemProtocolo, dados.item_protocolo_id)
+        marco = await _exigir(session, Marco, progresso.marco_id)
+        if marco.protocolo_evidencia_id != item.protocolo_id:
+            raise ValueError("Item não pertence ao protocolo associado ao marco")
     evidencia = Evidencia(**dados.model_dump())
     session.add(evidencia)
     await session.flush()
+    await session.refresh(evidencia)
     return evidencia
+
+
+async def registrar_evidencia_do_progresso(
+    session: AsyncSession,
+    progresso_id: int,
+    dados: EvidenciaRegistrar,
+    *,
+    usuario_id: int,
+) -> Evidencia:
+    return await registrar_evidencia(
+        session,
+        EvidenciaCriar(
+            progresso_marco_id=progresso_id,
+            usuario_id=usuario_id,
+            **dados.model_dump(),
+        ),
+    )
 
 
 async def publicacoes_da_unidade(

@@ -8,6 +8,10 @@ from backend.modulos.contracts.routes import (
 )
 from backend.modulos.dominio.rotas import progresso_router
 from backend.modulos.dominio.rotas import router as dominio_router
+from backend.modulos.dominio.protocolos_rotas import (
+    marcos_protocolos_router,
+    protocolos_router,
+)
 from backend.modulos.usuarios.rotas import router as usuarios_router
 
 origins = [
@@ -30,6 +34,8 @@ app.add_middleware(
 app.include_router(usuarios_router)
 app.include_router(dominio_router)
 app.include_router(progresso_router)
+app.include_router(protocolos_router)
+app.include_router(marcos_protocolos_router)
 
 #--------------------------------------
 # Rotas do módulo contracts
