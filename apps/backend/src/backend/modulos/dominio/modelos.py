@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -155,11 +156,62 @@ class Marco(Base):
     etapa_id: Mapped[int] = mapped_column(
         ForeignKey("etapas.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    protocolo_evidencia_id: Mapped[int | None] = mapped_column(
+        ForeignKey("protocolos_evidencia.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     nome: Mapped[str] = mapped_column(String(200), nullable=False)
     descricao_tecnica: Mapped[str | None] = mapped_column(Text)
     descricao_cliente: Mapped[str | None] = mapped_column(Text)
     ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     progressos_marco: Mapped[list["ProgressoMarco"]] = relationship(back_populates="marco")
+
+    protocolo_evidencia: Mapped["ProtocoloEvidencia | None"] = relationship(back_populates="marcos")
+
+
+class ProtocoloEvidencia(Base):
+    __tablename__ = "protocolos_evidencia"
+    __table_args__ = (
+        CheckConstraint("quantidade_minima >= 0", name="ck_protocolos_quantidade_minima"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(200), nullable=False)
+    descricao: Mapped[str | None] = mapped_column(Text)
+    quantidade_minima: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+    itens: Mapped[list["ItemProtocolo"]] = relationship(
+        back_populates="protocolo",
+        cascade="all, delete-orphan",
+        order_by=lambda: (ItemProtocolo.ordem, ItemProtocolo.id),
+    )
+    marcos: Mapped[list[Marco]] = relationship(back_populates="protocolo_evidencia")
+
+
+class ItemProtocolo(Base):
+    __tablename__ = "itens_protocolo"
+    __table_args__ = (CheckConstraint("ordem >= 0", name="ck_itens_protocolo_ordem"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    protocolo_id: Mapped[int] = mapped_column(
+        ForeignKey("protocolos_evidencia.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    nome: Mapped[str] = mapped_column(String(200), nullable=False)
+    descricao: Mapped[str | None] = mapped_column(Text)
+    obrigatorio: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+    protocolo: Mapped[ProtocoloEvidencia] = relationship(back_populates="itens")
+    evidencias: Mapped[list["Evidencia"]] = relationship(back_populates="item_protocolo")
 
 
 class ProgressoMarco(Base):
@@ -228,12 +280,16 @@ class Evidencia(Base):
     progresso_marco_id: Mapped[int] = mapped_column(
         ForeignKey("progressos_marco.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    item_protocolo_id: Mapped[int | None] = mapped_column(
+        ForeignKey("itens_protocolo.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     arquivo_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     descricao: Mapped[str | None] = mapped_column(Text)
     capturado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     usuario_id: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False
     )
+    item_protocolo: Mapped[ItemProtocolo | None] = relationship(back_populates="evidencias")
 
 
 class Publicacao(Base):

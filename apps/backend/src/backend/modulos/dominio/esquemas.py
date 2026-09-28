@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .regras import ProgressStatus, StatusEmpreendimento, TipoLocal
+from .regras import EstadoProtocolo, ProgressStatus, StatusEmpreendimento, TipoLocal
 
 
 class Leitura(BaseModel):
@@ -285,6 +285,132 @@ class EtapaTaxonomiaCriar(BaseModel):
         return valor.strip() or None
 
 
+class ItemProtocoloCriar(BaseModel):
+    nome: str = Field(min_length=1, max_length=200)
+    descricao: str | None = None
+    obrigatorio: bool = True
+    ordem: int = Field(default=0, ge=0)
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, nome: str) -> str:
+        nome = nome.strip()
+        if not nome:
+            raise ValueError("Nome é obrigatório")
+        return nome
+
+    @field_validator("descricao")
+    @classmethod
+    def normalizar_descricao(cls, valor: str | None) -> str | None:
+        return valor.strip() or None if valor is not None else None
+
+
+class ItemProtocoloAtualizar(BaseModel):
+    nome: str | None = Field(default=None, min_length=1, max_length=200)
+    descricao: str | None = None
+    obrigatorio: bool | None = None
+    ordem: int | None = Field(default=None, ge=0)
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, nome: str | None) -> str | None:
+        if nome is None:
+            return None
+        nome = nome.strip()
+        if not nome:
+            raise ValueError("Nome é obrigatório")
+        return nome
+
+    @field_validator("descricao")
+    @classmethod
+    def normalizar_descricao(cls, valor: str | None) -> str | None:
+        return valor.strip() or None if valor is not None else None
+
+
+class ItemProtocoloLer(Leitura, ItemProtocoloCriar):
+    protocolo_id: int
+    criado_em: datetime
+    atualizado_em: datetime
+
+
+class ProtocoloEvidenciaCriar(BaseModel):
+    nome: str = Field(min_length=1, max_length=200)
+    descricao: str | None = None
+    quantidade_minima: int = Field(default=0, ge=0)
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, nome: str) -> str:
+        nome = nome.strip()
+        if not nome:
+            raise ValueError("Nome é obrigatório")
+        return nome
+
+    @field_validator("descricao")
+    @classmethod
+    def normalizar_descricao(cls, valor: str | None) -> str | None:
+        return valor.strip() or None if valor is not None else None
+
+
+class ProtocoloEvidenciaAtualizar(BaseModel):
+    nome: str | None = Field(default=None, min_length=1, max_length=200)
+    descricao: str | None = None
+    quantidade_minima: int | None = Field(default=None, ge=0)
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, nome: str | None) -> str | None:
+        if nome is None:
+            return None
+        nome = nome.strip()
+        if not nome:
+            raise ValueError("Nome é obrigatório")
+        return nome
+
+    @field_validator("descricao")
+    @classmethod
+    def normalizar_descricao(cls, valor: str | None) -> str | None:
+        return valor.strip() or None if valor is not None else None
+
+    @field_validator("quantidade_minima")
+    @classmethod
+    def validar_quantidade_presente(cls, valor: int | None) -> int:
+        if valor is None:
+            raise ValueError("Quantidade mínima não pode ser nula")
+        return valor
+
+
+class ProtocoloEvidenciaLer(Leitura, ProtocoloEvidenciaCriar):
+    criado_em: datetime
+    atualizado_em: datetime
+    itens: list[ItemProtocoloLer] = Field(default_factory=list)
+
+
+class MarcoProtocoloVincular(BaseModel):
+    protocolo_evidencia_id: int | None = Field(default=None, gt=0)
+
+
+class ItemChecklistLer(BaseModel):
+    id: int
+    nome: str
+    descricao: str | None
+    obrigatorio: bool
+    ordem: int
+    concluido: bool
+    evidencias_registradas: int
+
+
+class StatusProtocoloLer(BaseModel):
+    estado: EstadoProtocolo
+    protocolo: ProtocoloEvidenciaLer | None
+    quantidade_registrada: int
+    quantidade_minima: int
+    quantidade_atendida: bool
+    itens: list[ItemChecklistLer]
+    itens_obrigatorios_pendentes: list[ItemChecklistLer]
+    pendencias: list[str]
+
+
 class MarcoCriar(BaseModel):
     etapa_id: int
     nome: str = Field(min_length=1, max_length=200)
@@ -333,7 +459,7 @@ class MarcoAtualizar(BaseModel):
 
 
 class MarcoLer(Leitura, MarcoCriar):
-    pass
+    protocolo_evidencia_id: int | None = None
 
 
 class MarcoEtapaCriar(BaseModel):
@@ -420,6 +546,7 @@ class ProgressoLocalLer(BaseModel):
 
 class EvidenciaCriar(BaseModel):
     progresso_marco_id: int
+    item_protocolo_id: int | None = None
     arquivo_url: str = Field(min_length=1, max_length=1000)
     descricao: str | None = None
     capturado_em: datetime
@@ -428,6 +555,13 @@ class EvidenciaCriar(BaseModel):
 
 class EvidenciaLer(Leitura, EvidenciaCriar):
     pass
+
+
+class EvidenciaRegistrar(BaseModel):
+    arquivo_url: str = Field(min_length=1, max_length=1000)
+    descricao: str | None = None
+    capturado_em: datetime
+    item_protocolo_id: int | None = Field(default=None, gt=0)
 
 
 class PublicacaoCriar(BaseModel):

@@ -39,6 +39,7 @@ from .esquemas import (
 from .modelos import LocalObra, ProgressoMarco
 from .regras import Papel
 from .servicos import (
+    ProtocoloIncompletoError,
     atualizar_empreendimento,
     atualizar_etapa,
     atualizar_local,
@@ -153,7 +154,9 @@ async def consultar_taxonomias_disponiveis(
     return await listar_taxonomias_disponiveis(session)
 
 
-@router.post("/{empreendimento_id}/taxonomia/configurar", response_model=TaxonomiaLer, status_code=201)
+@router.post(
+    "/{empreendimento_id}/taxonomia/configurar", response_model=TaxonomiaLer, status_code=201
+)
 async def configurar_taxonomia_empreendimento(
     empreendimento_id: int,
     dados: TaxonomiaConfigurar,
@@ -167,7 +170,9 @@ async def configurar_taxonomia_empreendimento(
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 
 
-@router.post("/{empreendimento_id}/taxonomia/personalizar", response_model=TaxonomiaLer, status_code=201)
+@router.post(
+    "/{empreendimento_id}/taxonomia/personalizar", response_model=TaxonomiaLer, status_code=201
+)
 async def cadastrar_taxonomia_personalizada(
     empreendimento_id: int,
     dados: TaxonomiaPersonalizar,
@@ -236,7 +241,9 @@ async def editar_etapa_taxonomia(
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 
 
-@router.get("/{empreendimento_id}/taxonomia/etapas/{etapa_id}/marcos", response_model=list[MarcoLer])
+@router.get(
+    "/{empreendimento_id}/taxonomia/etapas/{etapa_id}/marcos", response_model=list[MarcoLer]
+)
 async def consultar_marcos_etapa(
     empreendimento_id: int,
     etapa_id: int,
@@ -341,6 +348,11 @@ async def concluir_progresso_marco(
         if local is None or local.empreendimento_id != empreendimento_id:
             raise ValueError("Progresso não pertence ao empreendimento")
         return progresso
+    except ProtocoloIncompletoError as erro:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": str(erro), "pendencias": erro.pendencias},
+        ) from erro
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 

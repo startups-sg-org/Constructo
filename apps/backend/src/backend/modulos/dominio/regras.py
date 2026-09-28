@@ -24,6 +24,12 @@ class TipoLocal(StrEnum):
     UNIDADE = "UNIDADE"
 
 
+class EstadoProtocolo(StrEnum):
+    SEM_PROTOCOLO = "SEM_PROTOCOLO"
+    INCOMPLETO = "INCOMPLETO"
+    COMPLETO = "COMPLETO"
+
+
 class ProgressStatus(StrEnum):
     NAO_INICIADO = "NAO_INICIADO"
     EM_ANDAMENTO = "EM_ANDAMENTO"

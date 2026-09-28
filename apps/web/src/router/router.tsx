@@ -15,6 +15,8 @@ import DetalhesEmpreendimento from "../modulos/empreendimentos/componentes/Detal
 import StructureManagementPage from "../modulos/empreendimentos/componentes/StructureManagementPage";
 import TaxonomyEditor from "../modulos/empreendimentos/componentes/TaxonomyEditor";
 import ListaEmpreendimentos from "../modulos/empreendimentos/componentes/ListaEmpreendimentos";
+import ProtocolEditor from "../modulos/protocolos/componentes/ProtocolEditor";
+import EvidenceCapturePage from "../modulos/protocolos/componentes/EvidenceCapturePage";
 import Formulario from "../modulos/usuarios/componentes/Formulario";
 import ListaUsuarios from "../modulos/usuarios/componentes/ListaUsuarios";
 import ErroRota, { PaginaNaoEncontrada } from "../pages/ErroRota/ErroRota";
@@ -33,6 +35,10 @@ import { carregarUsuarios } from "../features/usuarios/usuarios.loader";
 import { executarAcaoAdministrativa } from "../features/auth/logout.action";
 import { cadastrarUsuario } from "../features/usuarios/cadastro.action";
 import { autenticarUsuario } from "../features/auth/auth.action";
+import { alterarProtocolo } from "../features/protocolos/protocolos.action";
+import { carregarEditorProtocolos } from "../features/protocolos/protocolos.loader";
+import { adicionarEvidencia } from "../features/protocolos/evidencias.action";
+import { carregarChecklistEvidencias } from "../features/protocolos/evidencias.loader";
 import { alterarUsuario } from "../features/usuarios/usuarios.action";
 
 async function carregarUsuariosComoAdmin(args: LoaderFunctionArgs) {
@@ -160,6 +166,32 @@ export const rotas: RouteObject[] = [
                 subtitulo="Personalize etapas, subetapas e marcos do empreendimento."
               >
                 <TaxonomyEditor />
+              </PaginaPainel>
+            ),
+          },
+          {
+            path: "empreendimentos/:empreendimentoId/progressos/:progressoId/evidencias",
+            loader: carregarChecklistEvidencias,
+            action: adicionarEvidencia,
+            element: (
+              <PaginaPainel
+                titulo="Checklist de evidências"
+                subtitulo="Registre as evidências pendentes antes de concluir o marco."
+              >
+                <EvidenceCapturePage />
+              </PaginaPainel>
+            ),
+          },
+          {
+            path: "protocolos/:protocoloId?",
+            loader: carregarEditorProtocolos,
+            action: alterarProtocolo,
+            element: (
+              <PaginaPainel
+                titulo="Protocolos de evidências"
+                subtitulo="Padronize os registros exigidos para a conclusão dos marcos."
+              >
+                <ProtocolEditor />
               </PaginaPainel>
             ),
           },
