@@ -45,6 +45,7 @@ from backend.modulos.dominio.servicos import (
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_empreendimento,
     calcular_progresso_etapa,
+    calcular_progresso_local,
     calcular_progresso_unidade,
     criar_empreendimento,
     criar_etapa,
@@ -554,6 +555,15 @@ def test_calcula_progresso_da_etapa_com_subetapas_e_reabertura():
                     "nao_iniciados": 1,
                     "percentual": 33,
                 }
+                unidade_resumo = await calcular_progresso_local(session, unidade.id)
+                assert unidade_resumo["total_marcos"] == 3
+                assert unidade_resumo["concluidos"] == 1
+                assert unidade_resumo["em_andamento"] == 1
+                assert unidade_resumo["nao_iniciados"] == 1
+                assert unidade_resumo["percentual"] == 33
+                assert [item["nome"] for item in unidade_resumo["progresso_por_etapa"]] == [
+                    "Estrutura", "Acabamentos"
+                ]
                 await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
                 reaberto = await calcular_progresso_etapa(
                     session, etapa.id, unidade.id, usuario_id=gestor.id
