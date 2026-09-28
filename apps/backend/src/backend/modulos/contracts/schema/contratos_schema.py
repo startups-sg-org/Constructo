@@ -1,16 +1,22 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .empresas_schema import EmpresaLite_FromDB_Schema
 
 
+def datetime_em_utc(valor: datetime) -> datetime:
+    if valor.tzinfo is None:
+        return valor.replace(tzinfo=UTC)
+    return valor.astimezone(UTC)
+
+
 class StatusContratoEnum(str, Enum):
-    ATIVO      = "ativo"
-    INATIVO    = "inativo"
+    ATIVO = "ativo"
+    INATIVO = "inativo"
     FINALIZADO = "finalizado"
 
 
@@ -23,11 +29,17 @@ class Contrato_FromRequest_Schema(BaseModel):
 
     contratante_id: uuid.UUID
     contratado_id: uuid.UUID
-    descricao: str = Field(min_length=2, max_length=2000)  # ⚠ talvez devesse se chamar "objeto"
+    descricao: str = Field(min_length=2, max_length=2000)
+    objeto: str = Field(min_length=2, max_length=2000)
     valor_total: Decimal = Field(gt=0)
-    obeto: str = Field(min_length=2, max_length=2000)  
     data_inicio: datetime
     data_fim: datetime
+
+    @model_validator(mode="after")
+    def validar_periodo(self):
+        if datetime_em_utc(self.data_fim) < datetime_em_utc(self.data_inicio):
+            raise ValueError("Data final deve ser igual ou posterior à data inicial")
+        return self
 
 
 class Contrato_UpdateRequest_Schema(BaseModel):
@@ -38,13 +50,15 @@ class Contrato_UpdateRequest_Schema(BaseModel):
     # Usado em: PUT /contratos/{id}
 
     descricao: str | None = Field(default=None, min_length=2, max_length=2000)
+    objeto: str | None = Field(default=None, min_length=2, max_length=2000)
     valor_total: Decimal | None = Field(default=None, gt=0)
+    data_inicio: datetime | None = None
+    data_fim: datetime | None = None
 
 
 class Contrato_StatusRequest_Schema(BaseModel):
     # ─── TRANSIÇÃO DE STATUS — ativo → inativo / finalizado ──────────────────
     # Usado em: PATCH /contratos/{id}/status
-
 
     status: StatusContratoEnum
 
@@ -59,15 +73,16 @@ class Contrato_FromDB_Schema(BaseModel):
     contratante: EmpresaLite_FromDB_Schema
     contratado: EmpresaLite_FromDB_Schema
     descricao: str
+    objeto: str
     valor_total: Decimal
+    data_inicio: datetime
+    data_fim: datetime
     status: StatusContratoEnum
-    ativo: bool
     criado_em: datetime
     atualizado_em: datetime
-    finalizado_em: datetime | None  
+    finalizado_em: datetime | None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ContratoResumo_FromDB_Schema(BaseModel):
@@ -80,5 +95,4 @@ class ContratoResumo_FromDB_Schema(BaseModel):
     valor_total: Decimal
     status: StatusContratoEnum
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

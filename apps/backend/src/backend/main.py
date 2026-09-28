@@ -6,12 +6,12 @@ from backend.modulos.contracts.routes import (
     empresas_router,
     itens_contratuais_router,
 )
-from backend.modulos.dominio.rotas import progresso_router
-from backend.modulos.dominio.rotas import router as dominio_router
 from backend.modulos.dominio.protocolos_rotas import (
     marcos_protocolos_router,
     protocolos_router,
 )
+from backend.modulos.dominio.rotas import progresso_router
+from backend.modulos.dominio.rotas import router as dominio_router
 from backend.modulos.usuarios.rotas import router as usuarios_router
 
 origins = [

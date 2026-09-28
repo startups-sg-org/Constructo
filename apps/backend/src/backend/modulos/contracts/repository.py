@@ -1,10 +1,11 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from .models import Contrato, Empresa, itens_contratuais
+from .models import Contrato, Empresa, ItemContratual
 from .schema.contratos_schema import (
     Contrato_FromDB_Schema,
     Contrato_FromRequest_Schema,
@@ -22,12 +23,12 @@ from .schema.empresas_schema import (
 from .schema.itens_contratuais_schemas import (
     ItemContratual_FromDB_Schema,
     ItemContratual_FromRequest_Schema,
+    ItemContratual_StatusRequest_Schema,
     ItemContratual_UpdateRequest_Schema,
 )
 
 
 class EmpresaRepo:
-
     async def create_empresa(
         self, db: AsyncSession, payload: Empresa_FromRequest_Schema, tipo: TipoEmpresaEnum
     ) -> Empresa_FromDB_Schema:
@@ -39,7 +40,9 @@ class EmpresaRepo:
         await db.refresh(obj)
         return Empresa_FromDB_Schema.model_validate(obj)
 
-    async def get_empresa_by_id(self, db: AsyncSession, empresa_id: uuid.UUID) -> Empresa_FromDB_Schema | None:
+    async def get_empresa_by_id(
+        self, db: AsyncSession, empresa_id: uuid.UUID
+    ) -> Empresa_FromDB_Schema | None:
         result = await db.execute(select(Empresa).where(Empresa.id == empresa_id))
         empresa = result.scalar_one_or_none()
         if empresa is None:
@@ -81,17 +84,19 @@ class EmpresaRepo:
 
 
 class ContratosRepo:
-
-    async def create_contrato(self, db: AsyncSession, payload: Contrato_FromRequest_Schema) -> Contrato_FromDB_Schema:
+    async def create_contrato(
+        self, db: AsyncSession, payload: Contrato_FromRequest_Schema
+    ) -> Contrato_FromDB_Schema:
         obj = Contrato(id=uuid.uuid4(), **payload.model_dump())
         db.add(obj)
         await db.flush()
-        # refresh normal só recarrega colunas — contratante/contratado são
-        # relationships, precisam ser pedidos explicitamente aqui
-        await db.refresh(obj, attribute_names=["contratante", "contratado"])
-        return Contrato_FromDB_Schema.model_validate(obj)
+        contrato = await self.get_contrato(db, obj.id)
+        assert contrato is not None
+        return contrato
 
-    async def get_contrato(self, db: AsyncSession, contrato_id: uuid.UUID) -> Contrato_FromDB_Schema | None:
+    async def get_contrato(
+        self, db: AsyncSession, contrato_id: uuid.UUID
+    ) -> Contrato_FromDB_Schema | None:
         result = await db.execute(
             select(Contrato)
             .options(selectinload(Contrato.contratante), selectinload(Contrato.contratado))
@@ -118,8 +123,9 @@ class ContratosRepo:
             setattr(contrato, key, value)
 
         await db.flush()
-        await db.refresh(contrato)
-        return Contrato_FromDB_Schema.model_validate(contrato)
+        atualizado = await self.get_contrato(db, contrato_id)
+        assert atualizado is not None
+        return atualizado
 
     async def atualizar_status_contrato(
         self, db: AsyncSession, contrato_id: uuid.UUID, payload: Contrato_StatusRequest_Schema
@@ -136,34 +142,52 @@ class ContratosRepo:
             return None
 
         contrato.status = payload.status
+        contrato.finalizado_em = datetime.now(UTC) if payload.status.value == "finalizado" else None
         await db.flush()
-        await db.refresh(contrato)
-        return Contrato_FromDB_Schema.model_validate(contrato)
+        atualizado = await self.get_contrato(db, contrato_id)
+        assert atualizado is not None
+        return atualizado
 
 
 class ItensContratuaisRepo:
-    # TODO: implementar create/get/update/status de itens contratuais.
     async def create_item_contratual(
         self, db: AsyncSession, contrato_id: uuid.UUID, payload: ItemContratual_FromRequest_Schema
     ) -> ItemContratual_FromDB_Schema:
-        obj = itens_contratuais(id=uuid.uuid4(), contrato_id=contrato_id, **payload.model_dump())
+        obj = ItemContratual(
+            id=uuid.uuid4(),
+            contrato_id=contrato_id,
+            valor_total=payload.quantidade * payload.valor_unitario,
+            **payload.model_dump(),
+        )
         db.add(obj)
         await db.flush()
         await db.refresh(obj)
         return ItemContratual_FromDB_Schema.model_validate(obj)
-    
-    async def get_item_contratual(self, db: AsyncSession, contrato_id: uuid.UUID, item_id: uuid.UUID) -> ItemContratual_FromDB_Schema | None:
+
+    async def get_item_contratual(
+        self, db: AsyncSession, contrato_id: uuid.UUID, item_id: uuid.UUID
+    ) -> ItemContratual_FromDB_Schema | None:
         result = await db.execute(
-            select(itens_contratuais).where(itens_contratuais.id == item_id, itens_contratuais.contrato_id == contrato_id)
+            select(ItemContratual).where(
+                ItemContratual.id == item_id, ItemContratual.contrato_id == contrato_id
+            )
         )
         item = result.scalar_one_or_none()
         if item is None:
             return None
         return ItemContratual_FromDB_Schema.model_validate(item)
-    
-    async def update_item_contratual(self, db: AsyncSession, contrato_id: uuid.UUID, item_id: uuid.UUID, payload: ItemContratual_UpdateRequest_Schema) -> ItemContratual_FromDB_Schema | None:
+
+    async def update_item_contratual(
+        self,
+        db: AsyncSession,
+        contrato_id: uuid.UUID,
+        item_id: uuid.UUID,
+        payload: ItemContratual_UpdateRequest_Schema,
+    ) -> ItemContratual_FromDB_Schema | None:
         result = await db.execute(
-            select(itens_contratuais).where(itens_contratuais.id == item_id, itens_contratuais.contrato_id == contrato_id)
+            select(ItemContratual).where(
+                ItemContratual.id == item_id, ItemContratual.contrato_id == contrato_id
+            )
         )
         item = result.scalar_one_or_none()
         if item is None:
@@ -171,7 +195,29 @@ class ItensContratuaisRepo:
 
         for key, value in payload.model_dump(exclude_unset=True).items():
             setattr(item, key, value)
+        item.valor_total = item.quantidade * item.valor_unitario
 
+        await db.flush()
+        await db.refresh(item)
+        return ItemContratual_FromDB_Schema.model_validate(item)
+
+    async def atualizar_status_item(
+        self,
+        db: AsyncSession,
+        contrato_id: uuid.UUID,
+        item_id: uuid.UUID,
+        payload: ItemContratual_StatusRequest_Schema,
+    ) -> ItemContratual_FromDB_Schema | None:
+        result = await db.execute(
+            select(ItemContratual).where(
+                ItemContratual.id == item_id, ItemContratual.contrato_id == contrato_id
+            )
+        )
+        item = result.scalar_one_or_none()
+        if item is None:
+            return None
+
+        item.ativo = payload.ativo
         await db.flush()
         await db.refresh(item)
         return ItemContratual_FromDB_Schema.model_validate(item)
