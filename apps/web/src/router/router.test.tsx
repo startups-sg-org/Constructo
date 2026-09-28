@@ -14,6 +14,7 @@ import {
   listarEmpreendimentos,
   obterEstruturaFisica,
   obterEmpreendimento,
+  obterProgressoLocal,
   obterTaxonomia,
 } from "../features/empreendimentos/empreendimentos.service";
 import { ApiError } from "../services/api";
@@ -39,6 +40,7 @@ vi.mock("../features/empreendimentos/empreendimentos.service", () => ({
   listarEmpreendimentos: vi.fn(),
   obterEstruturaFisica: vi.fn(),
   obterEmpreendimento: vi.fn(),
+  obterProgressoLocal: vi.fn(),
   obterTaxonomia: vi.fn(),
 }));
 
@@ -62,6 +64,7 @@ const criarUnidadeMock = vi.mocked(criarUnidade);
 const listarEmpreendimentosMock = vi.mocked(listarEmpreendimentos);
 const obterEstruturaFisicaMock = vi.mocked(obterEstruturaFisica);
 const obterEmpreendimentoMock = vi.mocked(obterEmpreendimento);
+const obterProgressoLocalMock = vi.mocked(obterProgressoLocal);
 const obterTaxonomiaMock = vi.mocked(obterTaxonomia);
 const createUserMock = vi.mocked(createUser);
 const getUsersMock = vi.mocked(getUsers);
@@ -116,6 +119,17 @@ describe("novo sistema de rotas", () => {
       nome: "Residencial",
       descricao: "Taxonomia do empreendimento",
       is_padrao: false,
+    });
+    obterProgressoLocalMock.mockResolvedValue({
+      local: { id: 1, nome: "Local", tipo: "UNIDADE" },
+      progresso: 0,
+      total_marcos: 0,
+      concluidos: 0,
+      em_andamento: 0,
+      nao_iniciados: 0,
+      quantidade_pavimentos: 0,
+      quantidade_unidades: 1,
+      progresso_por_etapa: [],
     });
   });
 

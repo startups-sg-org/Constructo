@@ -383,11 +383,39 @@ class HistoricoProgressoMarcoLer(Leitura):
 class ProgressoEtapaLer(BaseModel):
     etapa_id: int
     local_obra_id: int
-    total: int
+    total_marcos: int
     concluidos: int
     em_andamento: int
     nao_iniciados: int
     percentual: int
+
+
+class ProgressoEtapaResumoLer(BaseModel):
+    etapa_id: int
+    nome: str
+    total_marcos: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    percentual: int
+
+
+class LocalProgressoLer(BaseModel):
+    id: int
+    nome: str
+    tipo: TipoLocal
+
+
+class ProgressoLocalLer(BaseModel):
+    local: LocalProgressoLer
+    progresso: int
+    total_marcos: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    quantidade_pavimentos: int
+    quantidade_unidades: int
+    progresso_por_etapa: list[ProgressoEtapaResumoLer]
 
 
 class EvidenciaCriar(BaseModel):

@@ -686,12 +686,22 @@ async def calcular_progresso_etapa(
 ) -> dict[str, int]:
     etapa = await _exigir(session, Etapa, etapa_id)
     local = await _exigir(session, LocalObra, local_id)
+    if local.tipo != TipoLocal.UNIDADE:
+        raise ValueError("O progresso por etapa só pode ser consultado em uma unidade")
     if not await pode_gerir(session, usuario_id, local.empreendimento_id):
         raise ValueError("Usuário não pode consultar este progresso")
     taxonomia = await _exigir(session, Taxonomia, etapa.taxonomia_id)
     if taxonomia.empreendimento_id != local.empreendimento_id:
         raise ValueError("Etapa e local pertencem a empreendimentos diferentes")
-    marcos = list(await session.scalars(select(Marco).where(Marco.etapa_id == etapa_id)))
+    ids_etapas = list(
+        await session.scalars(
+            select(Etapa.id).where(
+                Etapa.taxonomia_id == etapa.taxonomia_id,
+                (Etapa.id == etapa_id) | (Etapa.parent_id == etapa_id),
+            )
+        )
+    )
+    marcos = list(await session.scalars(select(Marco).where(Marco.etapa_id.in_(ids_etapas))))
     ids = [marco.id for marco in marcos]
     progressos = []
     if ids:
@@ -705,9 +715,139 @@ async def calcular_progresso_etapa(
     nao_iniciados = total - concluidos - em_andamento
     percentual = round(100 * concluidos / total) if total else 0
     return {
-        "etapa_id": etapa_id, "local_obra_id": local_id, "total": total,
+        "etapa_id": etapa_id, "local_obra_id": local_id, "total_marcos": total,
         "concluidos": concluidos, "em_andamento": em_andamento,
         "nao_iniciados": nao_iniciados, "percentual": max(0, min(100, percentual)),
+    }
+
+
+def _resumir_marcos(
+    unidade_ids: list[int], marco_ids: list[int], estados: dict[tuple[int, int], EstadoMarco]
+) -> dict[str, int]:
+    total = len(unidade_ids) * len(marco_ids)
+    concluidos = sum(
+        estados.get((unidade_id, marco_id)) == EstadoMarco.CONCLUIDO
+        for unidade_id in unidade_ids
+        for marco_id in marco_ids
+    )
+    em_andamento = sum(
+        estados.get((unidade_id, marco_id)) == EstadoMarco.EM_ANDAMENTO
+        for unidade_id in unidade_ids
+        for marco_id in marco_ids
+    )
+    percentual = round(100 * concluidos / total) if total else 0
+    return {
+        "total_marcos": total,
+        "concluidos": concluidos,
+        "em_andamento": em_andamento,
+        "nao_iniciados": total - concluidos - em_andamento,
+        "percentual": max(0, min(100, percentual)),
+    }
+
+
+async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict[str, object]:
+    """Calcula o progresso de um local a partir dos marcos de suas unidades."""
+    local = await _exigir(session, LocalObra, local_id)
+    pavimento_ids: list[int] = []
+    if local.tipo == TipoLocal.UNIDADE:
+        unidade_ids = [local.id]
+    elif local.tipo == TipoLocal.PAVIMENTO:
+        unidade_ids = list(
+            await session.scalars(
+                select(LocalObra.id).where(
+                    LocalObra.parent_id == local.id, LocalObra.tipo == TipoLocal.UNIDADE
+                )
+            )
+        )
+    elif local.tipo in {TipoLocal.TORRE, TipoLocal.BLOCO}:
+        pavimento_ids = list(
+            await session.scalars(
+                select(LocalObra.id).where(
+                    LocalObra.parent_id == local.id,
+                    LocalObra.tipo == TipoLocal.PAVIMENTO,
+                )
+            )
+        )
+        unidade_ids = (
+            list(
+                await session.scalars(
+                    select(LocalObra.id).where(
+                        LocalObra.parent_id.in_(pavimento_ids),
+                        LocalObra.tipo == TipoLocal.UNIDADE,
+                    )
+                )
+            )
+            if pavimento_ids
+            else []
+        )
+    else:
+        raise ValueError("Tipo de local não suportado")
+
+    taxonomia = await session.scalar(
+        select(Taxonomia).where(Taxonomia.empreendimento_id == local.empreendimento_id)
+    )
+    etapas = []
+    marcos = []
+    if taxonomia is not None:
+        etapas = list(
+            await session.scalars(
+                select(Etapa)
+                .where(Etapa.taxonomia_id == taxonomia.id)
+                .order_by(Etapa.parent_id.is_not(None), Etapa.ordem, Etapa.id)
+            )
+        )
+        ids_etapas = [etapa.id for etapa in etapas]
+        if ids_etapas:
+            marcos = list(
+                await session.scalars(
+                    select(Marco)
+                    .where(Marco.etapa_id.in_(ids_etapas))
+                    .order_by(Marco.ordem, Marco.id)
+                )
+            )
+
+    marco_ids = [marco.id for marco in marcos]
+    progressos = []
+    if unidade_ids and marco_ids:
+        progressos = list(
+            await session.scalars(
+                select(ProgressoMarco).where(
+                    ProgressoMarco.local_obra_id.in_(unidade_ids),
+                    ProgressoMarco.marco_id.in_(marco_ids),
+                )
+            )
+        )
+    estados = {
+        (progresso.local_obra_id, progresso.marco_id): EstadoMarco(progresso.status)
+        for progresso in progressos
+    }
+    resumo = _resumir_marcos(unidade_ids, marco_ids, estados)
+    filhos_por_etapa: dict[int, list[int]] = {}
+    for etapa in etapas:
+        if etapa.parent_id is not None:
+            filhos_por_etapa.setdefault(etapa.parent_id, []).append(etapa.id)
+    marcos_por_etapa: dict[int, list[int]] = {}
+    for marco in marcos:
+        marcos_por_etapa.setdefault(marco.etapa_id, []).append(marco.id)
+
+    progresso_por_etapa = []
+    for etapa in (item for item in etapas if item.parent_id is None):
+        ids = [etapa.id, *filhos_por_etapa.get(etapa.id, [])]
+        ids_marcos_etapa = [
+            marco_id for id_etapa in ids for marco_id in marcos_por_etapa.get(id_etapa, [])
+        ]
+        progresso_por_etapa.append(
+            {
+                "etapa_id": etapa.id,
+                "nome": etapa.nome,
+                **_resumir_marcos(unidade_ids, ids_marcos_etapa, estados),
+            }
+        )
+    return {
+        **resumo,
+        "quantidade_pavimentos": len(pavimento_ids),
+        "quantidade_unidades": len(unidade_ids),
+        "progresso_por_etapa": progresso_por_etapa,
     }
 
 
