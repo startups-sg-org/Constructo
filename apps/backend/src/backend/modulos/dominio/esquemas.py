@@ -383,7 +383,7 @@ class HistoricoProgressoMarcoLer(Leitura):
 class ProgressoEtapaLer(BaseModel):
     etapa_id: int
     local_obra_id: int
-    total: int
+    total_marcos: int
     concluidos: int
     em_andamento: int
     nao_iniciados: int

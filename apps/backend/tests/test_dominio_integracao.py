@@ -44,6 +44,7 @@ from backend.modulos.dominio.servicos import (
     buscar_local,
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_empreendimento,
+    calcular_progresso_etapa,
     calcular_progresso_unidade,
     criar_empreendimento,
     criar_etapa,
@@ -476,6 +477,92 @@ def test_local_obra_persiste_campos_e_relacionamentos():
                 assert locais[bloco.id].filhos == [locais[pavimento.id]]
                 assert locais[pavimento.id].pai is locais[bloco.id]
                 assert all(local.empreendimento is empreendimento for local in locais.values())
+        finally:
+            await engine.dispose()
+
+    asyncio.run(executar())
+
+
+def test_calcula_progresso_da_etapa_com_subetapas_e_reabertura():
+    async def executar():
+        engine, factory = await cenario()
+        try:
+            async with factory() as session:
+                gestor, _, _, obra, _, taxonomia, _ = await base(session)
+                await vincular_gestor(session, gestor.id, obra.id)
+                torre = await criar_local(
+                    session,
+                    LocalCriar(empreendimento_id=obra.id, nome="A", tipo=TipoLocal.TORRE),
+                )
+                pavimento = await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=torre.id,
+                        nome="7",
+                        tipo=TipoLocal.PAVIMENTO,
+                    ),
+                )
+                unidade = await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=pavimento.id,
+                        nome="704",
+                        tipo=TipoLocal.UNIDADE,
+                    ),
+                )
+                etapa = await criar_etapa(
+                    session, EtapaCriar(taxonomia_id=taxonomia.id, nome="Estrutura")
+                )
+                subetapa = await criar_etapa(
+                    session,
+                    EtapaCriar(
+                        taxonomia_id=taxonomia.id,
+                        parent_id=etapa.id,
+                        nome="Concreto",
+                    ),
+                )
+                sem_marcos = await criar_etapa(
+                    session, EtapaCriar(taxonomia_id=taxonomia.id, nome="Acabamentos")
+                )
+                marcos = [
+                    await criar_marco(session, MarcoCriar(etapa_id=etapa.id, nome="Formas")),
+                    await criar_marco(session, MarcoCriar(etapa_id=subetapa.id, nome="Laje")),
+                    await criar_marco(session, MarcoCriar(etapa_id=subetapa.id, nome="Cura")),
+                ]
+                progressos = [
+                    await criar_progresso(
+                        session,
+                        ProgressoMarcoCriar(local_obra_id=unidade.id, marco_id=marco.id),
+                    )
+                    for marco in marcos[:2]
+                ]
+                await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
+                await alterar_estado(session, progressos[0].id, EstadoMarco.CONCLUIDO)
+                await alterar_estado(session, progressos[1].id, EstadoMarco.EM_ANDAMENTO)
+
+                resumo = await calcular_progresso_etapa(
+                    session, etapa.id, unidade.id, usuario_id=gestor.id
+                )
+                assert resumo == {
+                    "etapa_id": etapa.id,
+                    "local_obra_id": unidade.id,
+                    "total_marcos": 3,
+                    "concluidos": 1,
+                    "em_andamento": 1,
+                    "nao_iniciados": 1,
+                    "percentual": 33,
+                }
+                await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
+                reaberto = await calcular_progresso_etapa(
+                    session, etapa.id, unidade.id, usuario_id=gestor.id
+                )
+                assert reaberto["percentual"] == 0
+                vazio = await calcular_progresso_etapa(
+                    session, sem_marcos.id, unidade.id, usuario_id=gestor.id
+                )
+                assert vazio["total_marcos"] == vazio["percentual"] == 0
         finally:
             await engine.dispose()
 
