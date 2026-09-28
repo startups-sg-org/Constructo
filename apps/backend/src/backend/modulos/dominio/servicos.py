@@ -746,8 +746,9 @@ def _resumir_marcos(
 
 
 async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict[str, object]:
-    """Calcula o progresso de uma unidade ou o agregado de um pavimento."""
+    """Calcula o progresso de um local a partir dos marcos de suas unidades."""
     local = await _exigir(session, LocalObra, local_id)
+    pavimento_ids: list[int] = []
     if local.tipo == TipoLocal.UNIDADE:
         unidade_ids = [local.id]
     elif local.tipo == TipoLocal.PAVIMENTO:
@@ -758,8 +759,29 @@ async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict
                 )
             )
         )
+    elif local.tipo in {TipoLocal.TORRE, TipoLocal.BLOCO}:
+        pavimento_ids = list(
+            await session.scalars(
+                select(LocalObra.id).where(
+                    LocalObra.parent_id == local.id,
+                    LocalObra.tipo == TipoLocal.PAVIMENTO,
+                )
+            )
+        )
+        unidade_ids = (
+            list(
+                await session.scalars(
+                    select(LocalObra.id).where(
+                        LocalObra.parent_id.in_(pavimento_ids),
+                        LocalObra.tipo == TipoLocal.UNIDADE,
+                    )
+                )
+            )
+            if pavimento_ids
+            else []
+        )
     else:
-        raise ValueError("O local não é uma unidade ou pavimento")
+        raise ValueError("Tipo de local não suportado")
 
     taxonomia = await session.scalar(
         select(Taxonomia).where(Taxonomia.empreendimento_id == local.empreendimento_id)
@@ -823,6 +845,7 @@ async def calcular_progresso_local(session: AsyncSession, local_id: int) -> dict
         )
     return {
         **resumo,
+        "quantidade_pavimentos": len(pavimento_ids),
         "quantidade_unidades": len(unidade_ids),
         "progresso_por_etapa": progresso_por_etapa,
     }
