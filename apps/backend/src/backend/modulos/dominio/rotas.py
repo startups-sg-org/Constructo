@@ -10,6 +10,8 @@ from backend.modulos.usuarios.rotas import (
 )
 
 from .esquemas import (
+    CompradorUnidadeCriar,
+    CompradorUnidadeLer,
     EmpreendimentoAtualizar,
     EmpreendimentoCriar,
     EmpreendimentoLer,
@@ -28,6 +30,7 @@ from .esquemas import (
     MarcoEtapaCriar,
     MarcoLer,
     PavimentoCriar,
+    ProgressoEmpreendimentoLer,
     ProgressoEtapaLer,
     ProgressoLocalLer,
     ProgressoMarcoLer,
@@ -45,6 +48,7 @@ from .servicos import (
     atualizar_local,
     atualizar_marco,
     buscar_empreendimento,
+    buscar_local,
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_etapa,
     calcular_progresso_local,
@@ -57,6 +61,7 @@ from .servicos import (
     exigir_etapa_do_empreendimento,
     exigir_marco_do_empreendimento,
     iniciar_progresso,
+    listar_compradores_da_unidade,
     listar_empreendimentos,
     listar_empreendimentos_do_gestor,
     listar_estrutura_fisica,
@@ -68,6 +73,8 @@ from .servicos import (
     personalizar_taxonomia,
     pode_gerir,
     reabrir_progresso,
+    resumir_progresso_empreendimento,
+    vincular_comprador,
     vincular_gestor,
 )
 
@@ -124,13 +131,20 @@ async def editar_empreendimento(
         raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
 
 
-async def _exigir_acesso_ao_empreendimento(
+async def exigir_acesso_ao_empreendimento(
     session: AsyncSession, usuario: Usuario, empreendimento_id: int
 ) -> None:
     if usuario.papel == Papel.ADMIN:
         return
     if not await pode_gerir(session, usuario.id, empreendimento_id):
         raise HTTPException(status_code=403, detail="Acesso negado ao empreendimento")
+
+
+async def _exigir_acesso_ao_empreendimento(
+    session: AsyncSession, usuario: Usuario, empreendimento_id: int
+) -> None:
+    """Compatibilidade para as rotas de domínio que ainda usam o nome privado."""
+    await exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
 
 
 @router.get("/{empreendimento_id}/taxonomia", response_model=TaxonomiaLer)
@@ -334,6 +348,11 @@ async def iniciar_progresso_marco(
 @router.post(
     "/{empreendimento_id}/progressos/{progresso_id}/concluir",
     response_model=ProgressoMarcoLer,
+    responses={
+        400: {
+            "description": "Marco não pode ser concluído; a resposta informa as pendências.",
+        }
+    },
 )
 async def concluir_progresso_marco(
     empreendimento_id: int,
@@ -341,6 +360,7 @@ async def concluir_progresso_marco(
     session: Annotated[AsyncSession, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
 ):
+    """Conclui um marco ou retorna as pendências de evidências em HTTP 400."""
     await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
     try:
         progresso = await concluir_progresso(session, progresso_id, usuario_id=usuario.id)
@@ -398,6 +418,22 @@ async def consultar_historico_progresso(
         return historico
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@router.get(
+    "/{empreendimento_id}/progresso",
+    response_model=ProgressoEmpreendimentoLer,
+)
+async def consultar_progresso_empreendimento(
+    empreendimento_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        return await resumir_progresso_empreendimento(session, empreendimento_id)
+    except ValueError as erro:
+        raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
 
 
 @router.get(
@@ -580,3 +616,47 @@ async def consultar_progresso_local(
         "quantidade_unidades": resumo["quantidade_unidades"],
         "progresso_por_etapa": resumo["progresso_por_etapa"],
     }
+
+
+@router.post(
+    "/{empreendimento_id}/locais/{unidade_id}/compradores",
+    response_model=CompradorUnidadeLer,
+    status_code=201,
+)
+async def vincular_comprador_a_unidade(
+    empreendimento_id: int,
+    unidade_id: int,
+    dados: CompradorUnidadeCriar,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        unidade = await buscar_local(session, unidade_id)
+        if unidade.empreendimento_id != empreendimento_id:
+            raise ValueError("Unidade não pertence ao empreendimento")
+        return await vincular_comprador(session, dados.usuario_id, unidade_id)
+    except ValueError as erro:
+        status = 404 if "inexistente" in str(erro) or "não pertence" in str(erro) else 400
+        raise HTTPException(status_code=status, detail=str(erro)) from erro
+
+
+@router.get(
+    "/{empreendimento_id}/locais/{unidade_id}/compradores",
+    response_model=list[CompradorUnidadeLer],
+)
+async def consultar_compradores_da_unidade(
+    empreendimento_id: int,
+    unidade_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        unidade = await buscar_local(session, unidade_id)
+        if unidade.empreendimento_id != empreendimento_id:
+            raise ValueError("Unidade não pertence ao empreendimento")
+        return await listar_compradores_da_unidade(session, unidade_id)
+    except ValueError as erro:
+        status = 404 if "inexistente" in str(erro) or "não pertence" in str(erro) else 400
+        raise HTTPException(status_code=status, detail=str(erro)) from erro

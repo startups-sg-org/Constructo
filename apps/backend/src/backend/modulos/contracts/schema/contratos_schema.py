@@ -27,17 +27,22 @@ class Contrato_FromRequest_Schema(BaseModel):
     # Usado em: POST /contratos
     # Quem usa: admin / gestor da construtora
 
+    empreendimento_id: int = Field(gt=0)
     contratante_id: uuid.UUID
     contratado_id: uuid.UUID
     descricao: str = Field(min_length=2, max_length=2000)
-    objeto: str = Field(min_length=2, max_length=2000)
     valor_total: Decimal = Field(gt=0)
-    data_inicio: datetime
-    data_fim: datetime
+    objeto: str = Field(min_length=2, max_length=2000)
+    data_inicio: datetime | None = None
+    data_fim: datetime | None = None
 
     @model_validator(mode="after")
     def validar_periodo(self):
-        if datetime_em_utc(self.data_fim) < datetime_em_utc(self.data_inicio):
+        if (
+            self.data_inicio is not None
+            and self.data_fim is not None
+            and datetime_em_utc(self.data_fim) < datetime_em_utc(self.data_inicio)
+        ):
             raise ValueError("Data final deve ser igual ou posterior à data inicial")
         return self
 
@@ -70,6 +75,7 @@ class Contrato_FromDB_Schema(BaseModel):
     # model — hoje "contratado" aponta pra uma classe que não existe
 
     id: uuid.UUID
+    empreendimento_id: int
     contratante: EmpresaLite_FromDB_Schema
     contratado: EmpresaLite_FromDB_Schema
     descricao: str
@@ -78,6 +84,7 @@ class Contrato_FromDB_Schema(BaseModel):
     data_inicio: datetime
     data_fim: datetime
     status: StatusContratoEnum
+    iniciado_em: datetime
     criado_em: datetime
     atualizado_em: datetime
     finalizado_em: datetime | None
@@ -90,9 +97,14 @@ class ContratoResumo_FromDB_Schema(BaseModel):
     # Usado em: GET /contratos
 
     id: uuid.UUID
+    empreendimento_id: int
     contratante: EmpresaLite_FromDB_Schema
     contratado: EmpresaLite_FromDB_Schema
+    descricao: str
+    objeto: str
     valor_total: Decimal
     status: StatusContratoEnum
+    iniciado_em: datetime
+    finalizado_em: datetime | None
 
     model_config = ConfigDict(from_attributes=True)

@@ -11,8 +11,8 @@ from .schema.contratos_schema import (
     Contrato_FromRequest_Schema,
     Contrato_StatusRequest_Schema,
     Contrato_UpdateRequest_Schema,
+    ContratoResumo_FromDB_Schema,
     StatusContratoEnum,
-    datetime_em_utc,
 )
 from .schema.empresas_schema import (
     Empresa_FromDB_Schema,
@@ -145,6 +145,11 @@ class ContratoService:
         if not contrato:
             raise HTTPException(status_code=404, detail="Contrato não encontrado.")
         return contrato
+
+    async def listar_por_empreendimento(
+        self, db: AsyncSession, empreendimento_id: int
+    ) -> list[ContratoResumo_FromDB_Schema]:
+        return await self.contrato_repo.listar_por_empreendimento(db, empreendimento_id)
 
     async def update_contrato(
         self, db: AsyncSession, contrato_id: uuid.UUID, payload: Contrato_UpdateRequest_Schema

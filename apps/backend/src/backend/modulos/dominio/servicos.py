@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.modulos.usuarios.modelos import Usuario
+from backend.modulos.evidencias.modulos import ItemProtocolo, ProtocoloEvidencia
 
 from .esquemas import (
     EmpreendimentoAtualizar,
@@ -40,11 +41,9 @@ from .modelos import (
     Etapa,
     Evidencia,
     HistoricoProgressoMarco,
-    ItemProtocolo,
     LocalObra,
     Marco,
     ProgressoMarco,
-    ProtocoloEvidencia,
     Publicacao,
     PublicacaoEvidencia,
     Taxonomia,
@@ -536,7 +535,7 @@ async def listar_marcos(session: AsyncSession, etapa_id: int) -> list[Marco]:
                 select(Marco)
                 .where(Marco.etapa_id == etapa_id)
                 .options(
-                    selectinload(Marco.protocolo_evidencia).selectinload(ProtocoloEvidencia.itens)
+                    selectinload(Marco.protocolos_evidencia).selectinload(ProtocoloEvidencia.itens)
                 )
                 .order_by(Marco.ordem, Marco.id)
             )
@@ -685,9 +684,14 @@ async def vincular_protocolo_ao_marco(
     marco = await session.scalar(select(Marco).where(Marco.id == marco_id).with_for_update())
     if marco is None:
         raise ValueError("Marco inexistente")
+    protocolos_atuais = await session.scalars(
+        select(ProtocoloEvidencia).where(ProtocoloEvidencia.marco_id == marco_id)
+    )
+    for protocolo_atual in protocolos_atuais:
+        protocolo_atual.marco_id = None
     if dados.protocolo_evidencia_id is not None:
-        await _exigir(session, ProtocoloEvidencia, dados.protocolo_evidencia_id)
-    marco.protocolo_evidencia_id = dados.protocolo_evidencia_id
+        protocolo = await _exigir(session, ProtocoloEvidencia, dados.protocolo_evidencia_id)
+        protocolo.marco_id = marco_id
     await session.flush()
     return marco
 
@@ -695,10 +699,12 @@ async def vincular_protocolo_ao_marco(
 async def consultar_protocolo_do_marco(
     session: AsyncSession, marco_id: int
 ) -> ProtocoloEvidencia | None:
-    marco = await _exigir(session, Marco, marco_id)
-    if marco.protocolo_evidencia_id is None:
-        return None
-    return await buscar_protocolo_evidencia(session, marco.protocolo_evidencia_id)
+    await _exigir(session, Marco, marco_id)
+    return await session.scalar(
+        select(ProtocoloEvidencia)
+        .where(ProtocoloEvidencia.marco_id == marco_id)
+        .options(selectinload(ProtocoloEvidencia.itens))
+    )
 
 
 async def avaliar_protocolo_do_progresso(
@@ -710,14 +716,14 @@ async def avaliar_protocolo_do_progresso(
         .execution_options(populate_existing=True)
         .options(
             selectinload(ProgressoMarco.marco)
-            .selectinload(Marco.protocolo_evidencia)
+            .selectinload(Marco.protocolos_evidencia)
             .selectinload(ProtocoloEvidencia.itens)
         )
     )
     if progresso is None:
         raise ValueError("Progresso inexistente")
 
-    protocolo = progresso.marco.protocolo_evidencia
+    protocolo = next(iter(progresso.marco.protocolos_evidencia), None)
     if protocolo is None:
         return {
             "estado": EstadoProtocolo.SEM_PROTOCOLO,
@@ -784,10 +790,30 @@ async def vincular_comprador(
     local = await _exigir(session, LocalObra, local_id)
     if not usuario.ativo or usuario.papel != Papel.COMPRADOR or local.tipo != TipoLocal.UNIDADE:
         raise ValueError("Vínculo requer comprador ativo e local do tipo UNIDADE")
+    existente = await session.get(UsuarioUnidade, (usuario_id, local_id))
+    if existente is not None:
+        return existente
     vinculo = UsuarioUnidade(usuario_id=usuario_id, local_obra_id=local_id)
     session.add(vinculo)
     await session.flush()
     return vinculo
+
+
+async def listar_compradores_da_unidade(
+    session: AsyncSession, local_id: int
+) -> list[UsuarioUnidade]:
+    local = await _exigir(session, LocalObra, local_id)
+    if local.tipo != TipoLocal.UNIDADE:
+        raise ValueError("Vínculo requer local do tipo UNIDADE")
+    return list(
+        (
+            await session.scalars(
+                select(UsuarioUnidade)
+                .where(UsuarioUnidade.local_obra_id == local_id)
+                .order_by(UsuarioUnidade.usuario_id)
+            )
+        ).all()
+    )
 
 
 async def pode_gerir(session: AsyncSession, usuario_id: int, empreendimento_id: int) -> bool:
@@ -883,9 +909,10 @@ async def concluir_progresso(
     progresso = await _exigir(session, ProgressoMarco, progresso_id)
     if not await pode_gerir_empreendimento_do_progresso(session, usuario_id, progresso):
         raise ValueError("Usuário não pode alterar este progresso")
-    status_protocolo = await avaliar_protocolo_do_progresso(session, progresso_id)
-    if status_protocolo["estado"] == EstadoProtocolo.INCOMPLETO:
-        raise ProtocoloIncompletoError(status_protocolo["pendencias"])
+    # Importação tardia evita ciclo entre o service de domínio e o de evidências.
+    from backend.modulos.evidencias.servicos import validar_conclusao_progresso
+
+    await validar_conclusao_progresso(session, progresso_id)
     # A máquina de estados exige EM_ANDAMENTO e preserva iniciado_em.
     return await alterar_estado(session, progresso_id, EstadoMarco.CONCLUIDO, usuario_id=usuario_id)
 
@@ -1152,12 +1179,10 @@ async def registrar_evidencia(session: AsyncSession, dados: EvidenciaCriar) -> E
     progresso = await _exigir(session, ProgressoMarco, dados.progresso_marco_id)
     if not await pode_gerir_empreendimento_do_progresso(session, dados.usuario_id, progresso):
         raise ValueError("Evidência requer gestor autorizado")
-    if dados.item_protocolo_id is not None:
-        item = await _exigir(session, ItemProtocolo, dados.item_protocolo_id)
-        marco = await _exigir(session, Marco, progresso.marco_id)
-        if marco.protocolo_evidencia_id != item.protocolo_id:
-            raise ValueError("Item não pertence ao protocolo associado ao marco")
-    evidencia = Evidencia(**dados.model_dump())
+    valores = dados.model_dump()
+    valores["local_obra_id"] = progresso.local_obra_id
+    valores["marco_id"] = progresso.marco_id
+    evidencia = Evidencia(**valores)
     session.add(evidencia)
     await session.flush()
     await session.refresh(evidencia)
@@ -1238,32 +1263,146 @@ async def calcular_progresso_unidade(
 
 
 async def calcular_progresso_empreendimento(session: AsyncSession, empreendimento_id: int) -> int:
+    resumo = await resumir_progresso_empreendimento(session, empreendimento_id)
+    return resumo["percentual"]
+
+
+async def resumir_progresso_empreendimento(
+    session: AsyncSession, empreendimento_id: int
+) -> dict:
+    """Consolida o avanço global e por macroetapa raiz usando unidades x marcos."""
     await _exigir(session, Empreendimento, empreendimento_id)
-    unidades = (
-        await session.scalars(
-            select(LocalObra.id).where(
-                LocalObra.empreendimento_id == empreendimento_id,
-                LocalObra.tipo == TipoLocal.UNIDADE,
+    taxonomia = await session.scalar(
+        select(Taxonomia).where(Taxonomia.empreendimento_id == empreendimento_id)
+    )
+    if taxonomia is None:
+        return _montar_resumo_progresso(empreendimento_id=empreendimento_id)
+
+    etapas = list(
+        (
+            await session.scalars(
+                select(Etapa)
+                .where(Etapa.taxonomia_id == taxonomia.id)
+                .order_by(Etapa.ordem, Etapa.id)
             )
-        )
-    ).all()
-    marcos = (
-        await session.scalars(
-            select(Marco.id)
-            .join(Etapa)
-            .join(Taxonomia)
-            .where(Taxonomia.empreendimento_id == empreendimento_id)
-        )
-    ).all()
-    if not unidades or not marcos:
-        return 0
-    concluidos = (
-        await session.scalars(
-            select(ProgressoMarco.id).where(
-                ProgressoMarco.local_obra_id.in_(unidades),
-                ProgressoMarco.marco_id.in_(marcos),
-                ProgressoMarco.status == EstadoMarco.CONCLUIDO,
+        ).all()
+    )
+    unidades = list(
+        (
+            await session.scalars(
+                select(LocalObra.id).where(
+                    LocalObra.empreendimento_id == empreendimento_id,
+                    LocalObra.tipo == TipoLocal.UNIDADE,
+                )
             )
-        )
-    ).all()
-    return round(100 * len(concluidos) / (len(unidades) * len(marcos)))
+        ).all()
+    )
+    marcos = list(
+        (
+            await session.execute(
+                select(Marco.id, Marco.etapa_id)
+                .join(Etapa)
+                .where(Etapa.taxonomia_id == taxonomia.id)
+            )
+        ).all()
+    )
+    ids_marcos = [marco_id for marco_id, _ in marcos]
+    progressos: dict[tuple[int, int], EstadoMarco] = {}
+    if unidades and ids_marcos:
+        linhas = (
+            await session.execute(
+                select(
+                    ProgressoMarco.local_obra_id,
+                    ProgressoMarco.marco_id,
+                    ProgressoMarco.status,
+                ).where(
+                    ProgressoMarco.local_obra_id.in_(unidades),
+                    ProgressoMarco.marco_id.in_(ids_marcos),
+                )
+            )
+        ).all()
+        progressos = {
+            (local_id, marco_id): EstadoMarco(status)
+            for local_id, marco_id, status in linhas
+        }
+
+    filhos_por_etapa: dict[int, list[int]] = {}
+    for etapa in etapas:
+        if etapa.parent_id is not None:
+            filhos_por_etapa.setdefault(etapa.parent_id, []).append(etapa.id)
+
+    marcos_por_etapa: dict[int, list[int]] = {}
+    for marco_id, etapa_id in marcos:
+        marcos_por_etapa.setdefault(etapa_id, []).append(marco_id)
+
+    macroetapas = []
+    for etapa in (item for item in etapas if item.parent_id is None):
+        etapas_incluidas = _listar_etapa_e_descendentes(etapa.id, filhos_por_etapa)
+        marcos_incluidos = [
+            marco_id
+            for etapa_id in etapas_incluidas
+            for marco_id in marcos_por_etapa.get(etapa_id, [])
+        ]
+        resumo = _resumir_combinacoes(unidades, marcos_incluidos, progressos)
+        macroetapas.append({
+            "etapa_id": etapa.id,
+            "nome": etapa.nome,
+            "ordem": etapa.ordem,
+            **resumo,
+        })
+
+    return {
+        "empreendimento_id": empreendimento_id,
+        **_resumir_combinacoes(unidades, ids_marcos, progressos),
+        "macroetapas": macroetapas,
+    }
+
+
+def _listar_etapa_e_descendentes(
+    etapa_id: int, filhos_por_etapa: dict[int, list[int]]
+) -> list[int]:
+    ids = [etapa_id]
+    for filho_id in filhos_por_etapa.get(etapa_id, []):
+        ids.extend(_listar_etapa_e_descendentes(filho_id, filhos_por_etapa))
+    return ids
+
+
+def _resumir_combinacoes(
+    unidades: list[int],
+    marcos: list[int],
+    progressos: dict[tuple[int, int], EstadoMarco],
+) -> dict:
+    total = len(unidades) * len(marcos)
+    estados = [
+        progressos.get((unidade_id, marco_id), EstadoMarco.NAO_INICIADO)
+        for unidade_id in unidades
+        for marco_id in marcos
+    ]
+    concluidos = estados.count(EstadoMarco.CONCLUIDO)
+    em_andamento = estados.count(EstadoMarco.EM_ANDAMENTO)
+    nao_iniciados = total - concluidos - em_andamento
+    percentual = round(100 * concluidos / total) if total else 0
+
+    if total and concluidos == total:
+        status = EstadoMarco.CONCLUIDO
+    elif concluidos or em_andamento:
+        status = EstadoMarco.EM_ANDAMENTO
+    else:
+        status = EstadoMarco.NAO_INICIADO
+
+    return {
+        "total": total,
+        "concluidos": concluidos,
+        "em_andamento": em_andamento,
+        "nao_iniciados": nao_iniciados,
+        "percentual": percentual,
+        "status": status,
+    }
+
+
+def _montar_resumo_progresso(*, empreendimento_id: int) -> dict:
+    return {
+        "empreendimento_id": empreendimento_id,
+        **_resumir_combinacoes([], [], {}),
+        "macroetapas": [],
+    }

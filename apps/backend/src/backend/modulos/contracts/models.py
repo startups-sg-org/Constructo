@@ -2,8 +2,17 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, func
-from sqlalchemy import Enum as SAEnum
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -19,10 +28,8 @@ class Empresa(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     telefone: Mapped[str] = mapped_column(String(20), nullable=False)
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
-    type: Mapped[str] = mapped_column(
-        SAEnum("contratante", "contratada", name="tipo_empresa_enum"), nullable=False
-    )
-    cnpj: Mapped[str] = mapped_column(String(14), unique=True, nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    cnpj: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -32,23 +39,23 @@ class Empresa(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+    __table_args__ = (
+        CheckConstraint("type IN ('contratante', 'contratada')", name="ck_empresa_tipo"),
+    )
 
 
 class Contrato(Base):
     __tablename__ = "contrato"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    empreendimento_id: Mapped[int] = mapped_column(
+        ForeignKey("empreendimentos.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     contratante_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("empresa.id", ondelete="RESTRICT"),
-        nullable=False,
-        index=True,
+        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
     )
     contratado_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("empresa.id", ondelete="RESTRICT"),
-        nullable=False,
-        index=True,
+        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
     )
     descricao: Mapped[str] = mapped_column(Text, nullable=False)
     objeto: Mapped[str] = mapped_column(Text, nullable=False)
@@ -56,7 +63,7 @@ class Contrato(Base):
     data_inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     data_fim: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(
-        SAEnum("ativo", "inativo", "finalizado", name="status_contrato_enum"),
+        String(20),
         nullable=False,
         server_default="ativo",
     )
@@ -71,13 +78,26 @@ class Contrato(Base):
 
     finalizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    contratante: Mapped["Empresa"] = relationship("Empresa", foreign_keys=[contratante_id])
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    
+    contratante: Mapped["Empresa"] = relationship(
+        "Empresa",
+        foreign_keys=[contratante_id]
+    )
 
     contratado: Mapped["Empresa"] = relationship("Empresa", foreign_keys=[contratado_id])
 
     itens_contratuais: Mapped[list["ItemContratual"]] = relationship(
         "ItemContratual",
         back_populates="contrato",
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ativo', 'inativo', 'finalizado')", name="ck_contrato_status"
+        ),
     )
 
 
@@ -86,10 +106,7 @@ class ItemContratual(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     contrato_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("contrato.id", ondelete="RESTRICT"),
-        nullable=False,
-        index=True,
+        UUID(as_uuid=True), ForeignKey("contrato.id"), nullable=False, index=True
     )
     descricao: Mapped[str] = mapped_column(Text, nullable=False)
     quantidade: Mapped[int] = mapped_column(Integer, nullable=False)

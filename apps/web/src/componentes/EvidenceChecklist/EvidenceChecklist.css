@@ -1,68 +1,24 @@
 .evidence-checklist {
-    border: 1px solid #e2e8f0;
-    border-radius: 1rem;
-    background: #fff;
-    padding: 1.25rem;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-}
-
-.evidence-checklist__header,
-.evidence-checklist__progress > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-}
-
-.evidence-checklist__eyebrow {
-    color: #64748b;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.evidence-checklist h3 { margin: 0.2rem 0 0; color: #0f172a; }
-.evidence-checklist__progress { margin: 1.2rem 0; }
-.evidence-checklist__progress progress { width: 100%; height: 0.55rem; accent-color: #2563eb; }
-.evidence-checklist__items { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
-.evidence-checklist__items button {
-    width: 100%;
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.75rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.75rem;
-    background: #f8fafc;
-    padding: 0.8rem;
-    text-align: left;
-    color: #0f172a;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid var(--color-constructo-borda);
+    border-radius: var(--radius-card);
+    background: var(--color-constructo-superficie);
 }
-.evidence-checklist__items button:not(:disabled) { cursor: pointer; }
-.evidence-checklist__items button[aria-pressed="true"] { border-color: #2563eb; background: #eff6ff; }
-.evidence-checklist__check {
-    width: 1.45rem;
-    height: 1.45rem;
-    display: grid;
-    place-items: center;
-    border: 2px solid #cbd5e1;
-    border-radius: 50%;
-    color: white;
-    font-weight: 900;
-}
-.evidence-checklist__items .is-complete .evidence-checklist__check {
-    border-color: #16a34a;
-    background: #16a34a;
-}
-.evidence-checklist__items small { display: block; margin-top: 0.15rem; color: #64748b; }
-.evidence-checklist__required {
-    border-radius: 999px;
-    background: #fff7ed;
-    color: #c2410c;
-    padding: 0.2rem 0.5rem;
-    font-size: 0.7rem;
-    font-weight: 800;
-}
-.evidence-checklist--vazio { color: #64748b; }
-
+.evidence-checklist__cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.evidence-checklist__etiqueta { margin: 0 0 4px; color: var(--color-constructo-texto-suave); font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.evidence-checklist h2 { margin: 0; color: var(--color-constructo-texto-forte); font-size: 1.2rem; }
+.evidence-checklist__quantidade { color: var(--color-constructo-primaria); font-size: 1.2rem; white-space: nowrap; }
+.evidence-checklist__progresso { display: grid; gap: 6px; color: var(--color-constructo-texto-suave); font-size: .85rem; }
+.evidence-checklist__barra { height: 8px; overflow: hidden; border-radius: 999px; background: var(--color-constructo-superficie-sutil); }
+.evidence-checklist__barra span { display: block; height: 100%; border-radius: inherit; background: var(--color-constructo-primaria); transition: width 180ms ease; }
+.evidence-checklist__itens { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.evidence-checklist__item > div, .evidence-checklist__item > button { display: flex; align-items: center; width: 100%; gap: 10px; padding: 11px 12px; border: 1px solid var(--color-constructo-borda); border-radius: var(--radius-campo); color: var(--color-constructo-texto-forte); background: var(--color-constructo-superficie); text-align: left; }
+.evidence-checklist__item > button { cursor: pointer; font: inherit; }
+.evidence-checklist__item > button:hover, .evidence-checklist__item--selecionado > button { border-color: var(--color-constructo-primaria); background: var(--color-constructo-superficie-sutil); }
+.evidence-checklist__icone { width: 20px; color: var(--color-constructo-primaria); font-size: 1.15rem; font-weight: 700; text-align: center; }
+.evidence-checklist__item--pendente .evidence-checklist__icone { color: var(--color-constructo-texto-suave); }
+.evidence-checklist__nome { flex: 1; }
+.evidence-checklist__obrigatorio { color: var(--color-constructo-texto-suave); font-size: .75rem; font-weight: 700; }
+@media (max-width: 560px) { .evidence-checklist__cabecalho { flex-direction: column; } }

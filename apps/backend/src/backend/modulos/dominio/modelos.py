@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
@@ -18,6 +19,11 @@ from sqlalchemy.types import TypeDecorator
 from backend.banco_de_dados.connections.database_postgres import Base
 
 from .regras import ProgressStatus, TipoLocal
+
+# Disponível apenas para analisadores de tipo; evita importação circular em execução.
+if TYPE_CHECKING:
+    from backend.modulos.evidencias.modulos import ArquivoEvidencia, ProtocoloEvidencia
+    from backend.modulos.usuarios.modelos import Usuario
 
 
 class TipoLocalBanco(TypeDecorator[TipoLocal]):
@@ -156,62 +162,14 @@ class Marco(Base):
     etapa_id: Mapped[int] = mapped_column(
         ForeignKey("etapas.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    protocolo_evidencia_id: Mapped[int | None] = mapped_column(
-        ForeignKey("protocolos_evidencia.id", ondelete="SET NULL"), nullable=True, index=True
-    )
     nome: Mapped[str] = mapped_column(String(200), nullable=False)
     descricao_tecnica: Mapped[str | None] = mapped_column(Text)
     descricao_cliente: Mapped[str | None] = mapped_column(Text)
     ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     progressos_marco: Mapped[list["ProgressoMarco"]] = relationship(back_populates="marco")
-
-    protocolo_evidencia: Mapped["ProtocoloEvidencia | None"] = relationship(back_populates="marcos")
-
-
-class ProtocoloEvidencia(Base):
-    __tablename__ = "protocolos_evidencia"
-    __table_args__ = (
-        CheckConstraint("quantidade_minima >= 0", name="ck_protocolos_quantidade_minima"),
+    protocolos_evidencia: Mapped[list["ProtocoloEvidencia"]] = relationship(
+        "ProtocoloEvidencia", back_populates="marco"
     )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    nome: Mapped[str] = mapped_column(String(200), nullable=False)
-    descricao: Mapped[str | None] = mapped_column(Text)
-    quantidade_minima: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    criado_em: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-    atualizado_em: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
-    )
-    itens: Mapped[list["ItemProtocolo"]] = relationship(
-        back_populates="protocolo",
-        cascade="all, delete-orphan",
-        order_by=lambda: (ItemProtocolo.ordem, ItemProtocolo.id),
-    )
-    marcos: Mapped[list[Marco]] = relationship(back_populates="protocolo_evidencia")
-
-
-class ItemProtocolo(Base):
-    __tablename__ = "itens_protocolo"
-    __table_args__ = (CheckConstraint("ordem >= 0", name="ck_itens_protocolo_ordem"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    protocolo_id: Mapped[int] = mapped_column(
-        ForeignKey("protocolos_evidencia.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    nome: Mapped[str] = mapped_column(String(200), nullable=False)
-    descricao: Mapped[str | None] = mapped_column(Text)
-    obrigatorio: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
-    ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    criado_em: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-    atualizado_em: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
-    )
-    protocolo: Mapped[ProtocoloEvidencia] = relationship(back_populates="itens")
-    evidencias: Mapped[list["Evidencia"]] = relationship(back_populates="item_protocolo")
 
 
 class ProgressoMarco(Base):
@@ -280,16 +238,53 @@ class Evidencia(Base):
     progresso_marco_id: Mapped[int] = mapped_column(
         ForeignKey("progressos_marco.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    local_obra_id: Mapped[int] = mapped_column(
+        ForeignKey("locais_obra.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    marco_id: Mapped[int] = mapped_column(
+        ForeignKey("marcos.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     item_protocolo_id: Mapped[int | None] = mapped_column(
-        ForeignKey("itens_protocolo.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("itens_protocolo.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    arquivo_evidencia_id: Mapped[int | None] = mapped_column(
+        ForeignKey("arquivos_evidencia.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     arquivo_url: Mapped[str] = mapped_column(String(1000), nullable=False)
-    descricao: Mapped[str | None] = mapped_column(Text)
+    descricao_tecnica: Mapped[str | None] = mapped_column(Text, nullable=True)
     capturado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    usuario_id: Mapped[int] = mapped_column(
+    capturado_por: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False
     )
-    item_protocolo: Mapped[ItemProtocolo | None] = relationship(back_populates="evidencias")
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    progresso_marco: Mapped[ProgressoMarco] = relationship()
+    local_obra: Mapped[LocalObra] = relationship(foreign_keys=[local_obra_id])
+    marco: Mapped[Marco] = relationship(foreign_keys=[marco_id])
+    responsavel: Mapped["Usuario"] = relationship(foreign_keys=[capturado_por])
+    arquivo: Mapped["ArquivoEvidencia | None"] = relationship("ArquivoEvidencia")
+
+    # Compatibilidade temporaria com os contratos anteriores do dominio.
+    @property
+    def descricao(self) -> str | None:
+        return self.descricao_tecnica
+
+    @descricao.setter
+    def descricao(self, valor: str | None) -> None:
+        self.descricao_tecnica = valor
+
+    @property
+    def usuario_id(self) -> int:
+        return self.capturado_por
+
+    @usuario_id.setter
+    def usuario_id(self, valor: int) -> None:
+        self.capturado_por = valor
 
 
 class Publicacao(Base):

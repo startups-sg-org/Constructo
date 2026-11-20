@@ -88,6 +88,42 @@ def test_rejeita_tipo_que_nao_pode_ser_raiz(cliente, monkeypatch):
     assert not chamado
 
 
+def test_consulta_progresso_consolidado_do_empreendimento(cliente, monkeypatch):
+    test_client, session = cliente
+    resumo = {
+        "empreendimento_id": 42,
+        "total": 8,
+        "concluidos": 3,
+        "em_andamento": 2,
+        "nao_iniciados": 3,
+        "percentual": 38,
+        "status": "EM_ANDAMENTO",
+        "macroetapas": [{
+            "etapa_id": 5,
+            "nome": "Fundações",
+            "ordem": 1,
+            "total": 8,
+            "concluidos": 3,
+            "em_andamento": 2,
+            "nao_iniciados": 3,
+            "percentual": 38,
+            "status": "EM_ANDAMENTO",
+        }],
+    }
+
+    async def resumir(_session, empreendimento_id):
+        assert _session is session
+        assert empreendimento_id == 42
+        return resumo
+
+    monkeypatch.setattr(rotas, "resumir_progresso_empreendimento", resumir)
+
+    resposta = test_client.get("/empreendimentos/42/progresso")
+
+    assert resposta.status_code == 200
+    assert resposta.json() == resumo
+
+
 def test_cadastra_pavimento_na_torre_ou_bloco_informado(cliente, monkeypatch):
     test_client, session = cliente
     recebidos = []
@@ -209,6 +245,64 @@ def test_rejeita_usuario_sem_acesso_ao_empreendimento(cliente, monkeypatch):
 
     assert resposta.status_code == 403
     assert resposta.json() == {"detail": "Acesso negado ao empreendimento"}
+
+
+def test_vincula_comprador_a_unidade(cliente, monkeypatch):
+    test_client, session = cliente
+
+    async def buscar(_session, local_id):
+        assert _session is session
+        assert local_id == 9
+        return SimpleNamespace(id=local_id, empreendimento_id=42, tipo="UNIDADE")
+
+    async def vincular(_session, usuario_id, local_id):
+        assert _session is session
+        return SimpleNamespace(usuario_id=usuario_id, local_obra_id=local_id)
+
+    monkeypatch.setattr(rotas, "buscar_local", buscar)
+    monkeypatch.setattr(rotas, "vincular_comprador", vincular)
+
+    resposta = test_client.post(
+        "/empreendimentos/42/locais/9/compradores",
+        json={"usuario_id": 17},
+    )
+
+    assert resposta.status_code == 201
+    assert resposta.json() == {"usuario_id": 17, "local_obra_id": 9}
+
+
+def test_rejeita_vinculo_de_unidade_de_outro_empreendimento(cliente, monkeypatch):
+    async def buscar(_session, local_id):
+        return SimpleNamespace(id=local_id, empreendimento_id=99, tipo="UNIDADE")
+
+    monkeypatch.setattr(rotas, "buscar_local", buscar)
+
+    resposta = cliente[0].post(
+        "/empreendimentos/42/locais/9/compradores",
+        json={"usuario_id": 17},
+    )
+
+    assert resposta.status_code == 404
+    assert resposta.json() == {"detail": "Unidade não pertence ao empreendimento"}
+
+
+def test_rejeita_vinculo_quando_regra_do_comprador_nao_e_atendida(cliente, monkeypatch):
+    async def buscar(_session, local_id):
+        return SimpleNamespace(id=local_id, empreendimento_id=42, tipo="UNIDADE")
+
+    async def vincular(_session, _usuario_id, _local_id):
+        raise ValueError("Vínculo requer comprador ativo e local do tipo UNIDADE")
+
+    monkeypatch.setattr(rotas, "buscar_local", buscar)
+    monkeypatch.setattr(rotas, "vincular_comprador", vincular)
+
+    resposta = cliente[0].post(
+        "/empreendimentos/42/locais/9/compradores",
+        json={"usuario_id": 17},
+    )
+
+    assert resposta.status_code == 400
+    assert resposta.json() == {"detail": "Vínculo requer comprador ativo e local do tipo UNIDADE"}
 
 
 def test_lista_somente_locais_raiz_do_empreendimento(cliente, monkeypatch):

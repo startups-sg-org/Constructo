@@ -128,6 +128,17 @@ class LocalHierarquiaLer(LocalLer):
     filhos: list["LocalHierarquiaLer"] = Field(default_factory=list)
 
 
+class CompradorUnidadeCriar(BaseModel):
+    usuario_id: int = Field(gt=0)
+
+
+class CompradorUnidadeLer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    usuario_id: int
+    local_obra_id: int
+
+
 class TaxonomiaCriar(BaseModel):
     empreendimento_id: int | None = None
     nome: str = Field(min_length=1, max_length=200)
@@ -542,6 +553,29 @@ class ProgressoLocalLer(BaseModel):
     quantidade_pavimentos: int
     quantidade_unidades: int
     progresso_por_etapa: list[ProgressoEtapaResumoLer]
+
+
+class ProgressoMacroetapaLer(BaseModel):
+    etapa_id: int
+    nome: str
+    ordem: int
+    total: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    percentual: int
+    status: ProgressStatus
+
+
+class ProgressoEmpreendimentoLer(BaseModel):
+    empreendimento_id: int
+    total: int
+    concluidos: int
+    em_andamento: int
+    nao_iniciados: int
+    percentual: int
+    status: ProgressStatus
+    macroetapas: list[ProgressoMacroetapaLer]
 
 
 class EvidenciaCriar(BaseModel):

@@ -11,12 +11,14 @@ import {
   criarLocalRaiz,
   criarPavimento,
   criarUnidade,
+  listarCompradoresDaUnidade,
   listarEmpreendimentos,
   obterEstruturaFisica,
   obterEmpreendimento,
-  obterProgressoLocal,
   obterTaxonomia,
+  vincularCompradorAUnidade,
 } from "../features/empreendimentos/empreendimentos.service";
+import { listarProtocolosRecentes } from "../features/evidencias/evidencias.service";
 import { ApiError } from "../services/api";
 import {
   createUser,
@@ -37,11 +39,16 @@ vi.mock("../features/empreendimentos/empreendimentos.service", () => ({
   criarLocalRaiz: vi.fn(),
   criarPavimento: vi.fn(),
   criarUnidade: vi.fn(),
+  listarCompradoresDaUnidade: vi.fn(),
   listarEmpreendimentos: vi.fn(),
   obterEstruturaFisica: vi.fn(),
   obterEmpreendimento: vi.fn(),
-  obterProgressoLocal: vi.fn(),
   obterTaxonomia: vi.fn(),
+  vincularCompradorAUnidade: vi.fn(),
+}));
+
+vi.mock("../features/evidencias/evidencias.service", () => ({
+  listarProtocolosRecentes: vi.fn(),
 }));
 
 
@@ -61,11 +68,13 @@ const criarEmpreendimentoMock = vi.mocked(criarEmpreendimento);
 const criarLocalRaizMock = vi.mocked(criarLocalRaiz);
 const criarPavimentoMock = vi.mocked(criarPavimento);
 const criarUnidadeMock = vi.mocked(criarUnidade);
+const listarCompradoresDaUnidadeMock = vi.mocked(listarCompradoresDaUnidade);
 const listarEmpreendimentosMock = vi.mocked(listarEmpreendimentos);
 const obterEstruturaFisicaMock = vi.mocked(obterEstruturaFisica);
 const obterEmpreendimentoMock = vi.mocked(obterEmpreendimento);
-const obterProgressoLocalMock = vi.mocked(obterProgressoLocal);
 const obterTaxonomiaMock = vi.mocked(obterTaxonomia);
+const vincularCompradorAUnidadeMock = vi.mocked(vincularCompradorAUnidade);
+const listarProtocolosRecentesMock = vi.mocked(listarProtocolosRecentes);
 const createUserMock = vi.mocked(createUser);
 const getUsersMock = vi.mocked(getUsers);
 const getUsersCountMock = vi.mocked(getUsersCount);
@@ -110,6 +119,7 @@ describe("novo sistema de rotas", () => {
     getUsersCountMock.mockResolvedValue(8);
     getUsersMock.mockResolvedValue([]);
     listarEmpreendimentosMock.mockResolvedValue([]);
+    listarCompradoresDaUnidadeMock.mockResolvedValue([]);
     obterEstruturaFisicaMock.mockResolvedValue([]);
     obterEmpreendimentoMock.mockResolvedValue(empreendimento);
     obterTaxonomiaMock.mockResolvedValue({
@@ -120,16 +130,10 @@ describe("novo sistema de rotas", () => {
       descricao: "Taxonomia do empreendimento",
       is_padrao: false,
     });
-    obterProgressoLocalMock.mockResolvedValue({
-      local: { id: 1, nome: "Local", tipo: "UNIDADE" },
-      progresso: 0,
-      total_marcos: 0,
-      concluidos: 0,
-      em_andamento: 0,
-      nao_iniciados: 0,
-      quantidade_pavimentos: 0,
-      quantidade_unidades: 1,
-      progresso_por_etapa: [],
+    listarProtocolosRecentesMock.mockResolvedValue([]);
+    vincularCompradorAUnidadeMock.mockResolvedValue({
+      usuario_id: 1,
+      local_obra_id: 1,
     });
   });
 
@@ -162,7 +166,6 @@ describe("novo sistema de rotas", () => {
     ["/admin/usuarios", "Usuários"],
     ["/admin/obras", "Empreendimentos"],
     ["/admin/contratos", "Contratos"],
-    ["/admin/medicoes", "Medições"],
     ["/admin/perfil", "Perfil"],
   ])("renderiza a rota protegida %s", async (entrada, titulo) => {
     montarRota(entrada);
@@ -276,7 +279,7 @@ describe("novo sistema de rotas", () => {
       criado_em: "2026-09-25T12:00:00Z",
       atualizado_em: "2026-09-25T12:00:00Z",
     });
-    montarRota("/admin/obras");
+    montarRota("/admin/empreendimentos/novo");
 
     await user.type(await screen.findByLabelText(/^Nome/), "Residencial Aurora");
     await user.selectOptions(screen.getByLabelText(/^Status/), "EM_ANDAMENTO");
@@ -307,20 +310,124 @@ describe("novo sistema de rotas", () => {
     listarEmpreendimentosMock.mockResolvedValue([empreendimento]);
     montarRota("/admin/obras");
 
-    const titulo = await screen.findByRole("heading", { name: "Residencial Aurora" });
-    const card = titulo.closest("article");
-    expect(card).not.toBeNull();
-    expect(within(card!).getByText("Planejado")).toBeInTheDocument();
-    expect(within(card!).getByText("Avenida Central, 100")).toBeInTheDocument();
-    expect(within(card!).getByText(/25.*2026/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Visualizar" })).toHaveAttribute(
+    const linha = await screen.findByRole("row", { name: /Residencial Aurora/ });
+    expect(within(linha).getByText("Planejado")).toBeInTheDocument();
+    expect(within(linha).getByText("Avenida Central, 100")).toBeInTheDocument();
+    expect(within(linha).getByText(/25.*2026/)).toBeInTheDocument();
+    expect(within(linha).getByRole("link", { name: "Abrir" })).toHaveAttribute(
       "href",
       "/admin/empreendimentos/12",
     );
-    expect(screen.getByRole("link", { name: "Editar" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Residencial Aurora" })).toHaveAttribute(
       "href",
-      "/admin/empreendimentos/12/editar",
+      "/admin/empreendimentos/12",
     );
+    expect(screen.getByRole("button", { name: /Criar empreendimento/ })).toHaveAttribute(
+      "href",
+      "/admin/empreendimentos/novo",
+    );
+  });
+
+  it("renderiza cada empreendimento uma vez e mantém destinos acessíveis por teclado", async () => {
+    const itens = ([
+      [12, "Residencial Aurora", "PLANEJADO"],
+      [13, "Parque das Águas", "EM_ANDAMENTO"],
+      [14, "Vila Cerrado", "CONCLUIDO"],
+      [15, "Estação Norte", "INATIVO"],
+    ] as const).map(([id, nome, status]) => ({
+      ...empreendimento,
+      id,
+      nome,
+      status,
+    }));
+    listarEmpreendimentosMock.mockResolvedValue(itens);
+    montarRota("/admin/obras");
+    const rotulosStatus = {
+      PLANEJADO: "Planejado",
+      EM_ANDAMENTO: "Em andamento",
+      CONCLUIDO: "Concluído",
+      INATIVO: "Inativo",
+    } as const;
+
+    const linhas = await screen.findAllByRole("row");
+    expect(linhas).toHaveLength(5);
+    expect(screen.getByRole("columnheader", { name: "Empreendimento" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Descrição" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Localização" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Atualizado em" })).toBeInTheDocument();
+
+    for (const item of itens) {
+      expect(screen.getAllByRole("link", { name: item.nome })).toHaveLength(1);
+      expect(screen.getByRole("row", { name: new RegExp(item.nome) })).toHaveTextContent(
+        rotulosStatus[item.status],
+      );
+    }
+
+    const linha = screen.getByRole("row", { name: /Residencial Aurora/ });
+    expect(linha).not.toHaveAttribute("tabindex");
+    expect(within(linha).getByRole("link", { name: "Abrir" })).toHaveAttribute(
+      "href",
+      "/admin/empreendimentos/12",
+    );
+  });
+
+  it("atualiza a pré-visualização ao clicar no card de um empreendimento", async () => {
+    const segundoEmpreendimento = {
+      ...empreendimento,
+      id: 13,
+      nome: "Parque das Águas",
+      descricao: "Conjunto habitacional",
+      endereco: "Rua das Águas, 20",
+      status: "CONCLUIDO" as const,
+      atualizado_em: "2026-08-20T12:00:00Z",
+    };
+    listarEmpreendimentosMock.mockResolvedValue([empreendimento, segundoEmpreendimento]);
+    const user = userEvent.setup();
+    montarRota("/admin/obras");
+
+    const previa = await screen.findByRole("complementary", {
+      name: "Pré-visualização do Empreendimento",
+    });
+    expect(within(previa).getByRole("heading", { name: "Residencial Aurora" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("article", {
+      name: "Selecionar Parque das Águas para pré-visualização",
+    }));
+
+    expect(within(previa).getByRole("heading", { name: "Parque das Águas" })).toBeInTheDocument();
+    expect(within(previa).getByText("Conjunto habitacional")).toBeInTheDocument();
+    expect(within(previa).getByText("Rua das Águas, 20")).toBeInTheDocument();
+  });
+
+  it("filtra e ordena a listagem localmente", async () => {
+    const segundoEmpreendimento = {
+      ...empreendimento,
+      id: 13,
+      nome: "Parque das Águas",
+      descricao: "Conjunto habitacional",
+      endereco: "Rua das Águas, 20",
+      status: "CONCLUIDO" as const,
+      atualizado_em: "2026-09-26T12:00:00Z",
+    };
+    listarEmpreendimentosMock.mockResolvedValue([empreendimento, segundoEmpreendimento]);
+    const user = userEvent.setup();
+    montarRota("/admin/obras");
+
+    expect(await screen.findByRole("link", { name: "Parque das Águas" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Buscar empreendimento"), "Parque");
+    expect(screen.getByRole("link", { name: "Parque das Águas" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Residencial Aurora" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await user.selectOptions(screen.getByLabelText("Filtrar por status"), "PLANEJADO");
+    expect(screen.getByRole("link", { name: "Residencial Aurora" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Parque das Águas" })).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filtrar por status"), "TODOS");
+    await user.selectOptions(screen.getByLabelText("Ordenar empreendimentos"), "nome-asc");
+    const linhas = screen.getAllByRole("row").slice(1);
+    expect(within(linhas[0]).getByRole("link", { name: "Parque das Águas" })).toBeInTheDocument();
   });
 
   it("trata a lista vazia de empreendimentos", async () => {
@@ -336,38 +443,154 @@ describe("novo sistema de rotas", () => {
     const user = userEvent.setup();
     montarRota("/admin/obras");
 
-    await user.click(await screen.findByRole("link", { name: "Visualizar" }));
+    await user.click(await screen.findByRole("link", { name: "Abrir" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Visualizar empreendimento" }),
+      await screen.findByRole("heading", { name: "Residencial Aurora" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Residencial Aurora" })).toBeInTheDocument();
     expect(screen.getByText("Duas torres")).toBeInTheDocument();
-    expect(screen.getByText("Avenida Central, 100")).toBeInTheDocument();
+    expect(screen.getAllByText("Avenida Central, 100")).toHaveLength(2);
     expect(screen.getByText("Planejado")).toBeInTheDocument();
     expect(screen.getByText("Data de criação")).toBeInTheDocument();
-    expect(screen.getByText("Data de atualização")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Editar empreendimento" })).toHaveAttribute(
-      "href",
-      "/admin/empreendimentos/12/editar",
-    );
-    expect(screen.getByRole("link", { name: "Gerenciar estrutura física" })).toHaveAttribute(
-      "href",
-      "/admin/empreendimentos/12/estrutura",
-    );
+    expect(screen.getByText("Atualizado em")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Editar empreendimento" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gerenciar estrutura física" })).not.toBeInTheDocument();
     expect(obterEmpreendimentoMock).toHaveBeenCalledWith(12, expect.anything());
+  });
+
+  it("exibe a visão geral com estrutura, macroetapas e atividade reais", async () => {
+    const baseLocal = {
+      empreendimento_id: empreendimento.id,
+      ordem: 1,
+      criado_em: "2026-10-10T12:00:00Z",
+      atualizado_em: "2026-10-11T12:00:00Z",
+    };
+    obterEstruturaFisicaMock.mockResolvedValue([{
+      ...baseLocal,
+      id: 31,
+      parent_id: null,
+      nome: "Torre A",
+      tipo: "TORRE" as const,
+      filhos: [{
+        ...baseLocal,
+        id: 41,
+        parent_id: 31,
+        nome: "1º Pavimento",
+        tipo: "PAVIMENTO" as const,
+        filhos: [{
+          ...baseLocal,
+          id: 51,
+          parent_id: 41,
+          nome: "Unidade 101",
+          tipo: "UNIDADE" as const,
+          filhos: [],
+        }],
+      }],
+    }]);
+    obterTaxonomiaMock.mockResolvedValue({
+      id: 3,
+      empreendimento_id: empreendimento.id,
+      origem_taxonomia_id: 1,
+      nome: "Residencial",
+      descricao: "Taxonomia do empreendimento",
+      is_padrao: false,
+      etapas: [{
+        id: 10,
+        taxonomia_id: 3,
+        parent_id: null,
+        nome: "Fundações",
+        ordem: 1,
+        marcos: [{ id: 20, etapa_id: 10, nome: "Estacas", ordem: 1 }],
+        subetapas: [],
+      }],
+    });
+    listarProtocolosRecentesMock.mockResolvedValue([{
+      id: 50,
+      marco_id: 20,
+      nome: "Conferência das estacas",
+      descricao: "Registro fotográfico das fundações.",
+      quantidade_minima: 2,
+      criado_em: "2026-10-11T14:32:00Z",
+      atualizado_em: "2026-10-11T14:32:00Z",
+    }]);
+
+    montarRota("/admin/empreendimentos/12");
+
+    expect(await screen.findByRole("heading", { name: "Visão geral" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Informações gerais" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Resumo da obra" })).toBeInTheDocument();
+    expect(screen.getByText("Torres").previousElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Pavimentos").previousElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Unidades").previousElementSibling).toHaveTextContent("1");
+    expect(screen.getByRole("heading", { name: "Avanço físico global" })).toBeInTheDocument();
+    expect(screen.getByText("Indisponível")).toBeInTheDocument();
+    expect(await screen.findByText("Fundações")).toBeInTheDocument();
+    expect(screen.getByText("1 marco configurado")).toBeInTheDocument();
+    expect(await screen.findByText("Protocolo Conferência das estacas criado")).toBeInTheDocument();
+    expect(screen.getByText("Registro fotográfico das fundações.")).toBeInTheDocument();
+  });
+
+  it("isola falhas parciais dos módulos da visão geral", async () => {
+    obterTaxonomiaMock.mockRejectedValue(new ApiError("não encontrada", 404, "Not Found"));
+    obterEstruturaFisicaMock.mockRejectedValue(new Error("estrutura indisponível"));
+    listarProtocolosRecentesMock.mockRejectedValue(new Error("atividade indisponível"));
+
+    montarRota("/admin/empreendimentos/12");
+
+    expect(await screen.findByText("Nenhuma taxonomia configurada para este empreendimento.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível carregar o resumo da estrutura.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível carregar os protocolos recentes.")).toBeInTheDocument();
+    expect(screen.getAllByText("Avenida Central, 100")).toHaveLength(2);
+  });
+
+  it("exibe os estados vazios sem inventar conteúdo", async () => {
+    montarRota("/admin/empreendimentos/12");
+
+    expect(await screen.findByText("Nenhuma macroetapa configurada na taxonomia.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum protocolo criado recentemente.")).toBeInTheDocument();
+    const resumoObra = screen.getByRole("region", { name: "Resumo da obra" });
+    expect(within(resumoObra).getByText("Torres").previousElementSibling).toHaveTextContent("0");
+    expect(within(resumoObra).getByText("Pavimentos").previousElementSibling).toHaveTextContent("0");
+    expect(within(resumoObra).getByText("Unidades").previousElementSibling).toHaveTextContent("0");
+    expect(screen.queryByText(/responsável/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/auditoria/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^ART$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/habite-se/i)).not.toBeInTheDocument();
+  });
+
+  it("não simula ações ou contadores sem integração no shell do empreendimento", async () => {
+    montarRota("/admin/empreendimentos/12");
+
+    await screen.findByRole("heading", { name: "Residencial Aurora" });
+    const areas = screen.getByRole("navigation", { name: "Áreas do empreendimento" });
+    const destinos = {
+      Visualizar: "/admin/empreendimentos/12",
+      Editar: "/admin/empreendimentos/12/editar",
+      Estrutura: "/admin/empreendimentos/12/estrutura",
+      Taxonomia: "/admin/empreendimentos/12/taxonomia",
+      Contratos: "/admin/empreendimentos/12/contratos",
+      Medições: "/admin/empreendimentos/12/medicoes",
+      Documentos: "/admin/empreendimentos/12/documentos",
+    } as const;
+
+    for (const [rotulo, destino] of Object.entries(destinos)) {
+      const link = within(areas).getByRole("link", { name: rotulo });
+      expect(link).toHaveAttribute("href", destino);
+      expect(link).toHaveTextContent(new RegExp(`^${rotulo}$`));
+    }
+
+    expect(screen.queryByText("Exportar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nova medição")).not.toBeInTheDocument();
   });
 
   it("acessa a gestão da estrutura física pelo detalhe", async () => {
     const user = userEvent.setup();
     montarRota("/admin/empreendimentos/12");
 
-    await user.click(
-      await screen.findByRole("link", { name: "Gerenciar estrutura física" }),
-    );
+    await user.click(await screen.findByRole("link", { name: "Estrutura" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Estrutura física" }),
+      await screen.findByRole("heading", { name: "Estrutura do empreendimento" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Residencial Aurora" })).toBeInTheDocument();
   });
@@ -410,18 +633,21 @@ describe("novo sistema de rotas", () => {
     const router = montarRota("/admin/empreendimentos/12/estrutura");
 
     expect(await screen.findByRole("heading", { name: "Selecione um local" })).toBeInTheDocument();
-    await user.click(screen.getByRole("treeitem", { name: /Unidade 704/ }));
+    await user.click(screen.getByRole("button", { name: "Unidade 704" }));
 
     await waitFor(() => {
       expect(router.state.location.search).toBe("?localId=51");
     });
-    const unidadeSelecionada = screen.getByRole("treeitem", { name: /Unidade 704/ });
-    expect(unidadeSelecionada).toHaveAttribute("aria-selected", "true");
+    const unidadeSelecionada = screen.getByRole("button", { name: "Unidade 704" });
+    expect(unidadeSelecionada).toHaveAttribute("aria-current", "true");
 
     const painel = screen.getByRole("complementary", { name: "Unidade 704" });
-    expect(within(painel).getByText("51")).toBeInTheDocument();
-    expect(within(painel).getByText("Unidade")).toBeInTheDocument();
-    expect(within(painel).getAllByText("Residencial Aurora")).toHaveLength(2);
+    expect(within(painel).queryByText("51")).not.toBeInTheDocument();
+    expect(within(painel).getAllByText("Unidade")).toHaveLength(2);
+    expect(within(painel).getByText("Local superior").parentElement).toHaveTextContent("7º Pavimento");
+    expect(within(painel).getByText("Ordem").parentElement).toHaveTextContent("3");
+    expect(within(painel).getByText("Locais filhos").parentElement).toHaveTextContent("0 locais");
+    expect(within(painel).getByText("Residencial Aurora")).toBeInTheDocument();
     expect(
       within(painel)
         .getAllByRole("listitem")
@@ -438,8 +664,8 @@ describe("novo sistema de rotas", () => {
     await router.navigate(-1);
 
     expect(
-      await screen.findByRole("treeitem", { name: /Unidade 704/ }),
-    ).toHaveAttribute("aria-selected", "true");
+      await screen.findByRole("button", { name: "Unidade 704" }),
+    ).toHaveAttribute("aria-current", "true");
     expect(router.state.location.search).toBe("?localId=51");
   });
 
@@ -459,10 +685,78 @@ describe("novo sistema de rotas", () => {
 
     montarRota("/admin/empreendimentos/12/estrutura?localId=32");
 
-    expect(await screen.findByRole("treeitem", { name: /Bloco Norte/ }))
-      .toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("button", { name: "Bloco Norte" }))
+      .toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("complementary", { name: "Bloco Norte" }))
       .toHaveTextContent("Bloco");
+    expect(screen.queryByRole("heading", { name: "Compradores vinculados" })).not.toBeInTheDocument();
+  });
+
+  it("lista, busca e vincula um comprador real somente no detalhe da unidade", async () => {
+    const user = userEvent.setup();
+    const torre = {
+      id: 31,
+      empreendimento_id: 12,
+      parent_id: null,
+      nome: "Torre A",
+      tipo: "TORRE" as const,
+      ordem: 1,
+      criado_em: "2026-09-26T12:00:00Z",
+      atualizado_em: "2026-09-26T12:00:00Z",
+    };
+    const pavimento = {
+      ...torre,
+      id: 41,
+      parent_id: torre.id,
+      nome: "7º Pavimento",
+      tipo: "PAVIMENTO" as const,
+      ordem: 2,
+    };
+    const unidade = {
+      ...pavimento,
+      id: 51,
+      parent_id: pavimento.id,
+      nome: "Unidade 704",
+      tipo: "UNIDADE" as const,
+      ordem: 3,
+    };
+    const comprador = {
+      ...usuario,
+      id: 22,
+      nome: "Bruno",
+      sobrenome: "Lima",
+      email: "bruno@constructo.dev",
+      papel: "COMPRADOR" as const,
+    };
+    obterEstruturaFisicaMock.mockResolvedValue([{
+      ...torre,
+      filhos: [{
+        ...pavimento,
+        filhos: [{ ...unidade, filhos: [] }],
+      }],
+    }]);
+    getUsersMock.mockResolvedValue([usuario, comprador]);
+    listarCompradoresDaUnidadeMock.mockResolvedValue([]);
+    vincularCompradorAUnidadeMock.mockResolvedValue({
+      usuario_id: comprador.id,
+      local_obra_id: unidade.id,
+    });
+
+    montarRota("/admin/empreendimentos/12/estrutura?localId=51");
+
+    await screen.findByRole("complementary", { name: "Unidade 704" });
+    expect(await screen.findByText("Nenhum comprador vinculado a esta unidade.")).toBeInTheDocument();
+    const compradoresUnidade = screen.getByRole("region", { name: "Compradores vinculados" });
+
+    await user.type(screen.getByLabelText("Comprador"), "bruno");
+    const resultados = screen.getByRole("list", { name: "Resultados da busca de compradores" });
+    await user.click(within(resultados).getByRole("button", { name: /Bruno Lima/ }));
+    expect(screen.getByLabelText("Comprador selecionado")).toHaveTextContent("bruno@constructo.dev");
+    await user.click(screen.getByRole("button", { name: "Vincular comprador" }));
+
+    expect(vincularCompradorAUnidadeMock).toHaveBeenCalledWith(12, unidade.id, comprador.id);
+    expect(await screen.findByText("Comprador vinculado à unidade.")).toBeInTheDocument();
+    expect(within(compradoresUnidade).getByText("Bruno Lima")).toBeInTheDocument();
   });
 
   it.each([
@@ -497,10 +791,11 @@ describe("novo sistema de rotas", () => {
       { nome, tipo, ordem: 2 },
       expect.anything(),
     );
-    const itemCriado = (await screen.findByText(nome)).closest("li");
+    const arvore = screen.getByRole("tree", { name: "Estrutura física" });
+    const itemCriado = (await within(arvore).findByRole("button", { name: nome })).closest("li");
     expect(itemCriado).not.toBeNull();
-    expect(within(itemCriado!).getByText(rotulo)).toBeInTheDocument();
-    expect(screen.getByText(`${rotulo} “${nome}” adicionada com sucesso.`)).toBeInTheDocument();
+    expect(within(itemCriado!).getByRole("img", { name: rotulo })).toBeInTheDocument();
+    expect(await screen.findByText(`${rotulo} “${nome}” adicionada com sucesso.`)).toBeInTheDocument();
   });
 
   it("cadastra um pavimento na torre selecionada e atualiza a árvore", async () => {
@@ -543,7 +838,7 @@ describe("novo sistema de rotas", () => {
       expect.anything(),
     );
     expect(await screen.findByText("1º pavimento")).toBeInTheDocument();
-    expect(screen.getByText("Pavimento “1º pavimento” adicionado com sucesso.")).toBeInTheDocument();
+    expect(await screen.findByText("Pavimento “1º pavimento” adicionado com sucesso.")).toBeInTheDocument();
   });
 
   it("cadastra uma unidade no pavimento selecionado e atualiza a árvore", async () => {
@@ -601,9 +896,9 @@ describe("novo sistema de rotas", () => {
     );
     const unidadeCriada = (await screen.findByText("101")).closest("li");
     expect(unidadeCriada).not.toBeNull();
-    expect(within(unidadeCriada!).getByText("Unidade")).toBeInTheDocument();
-    expect(within(unidadeCriada!).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText("Unidade “101” adicionada com sucesso.")).toBeInTheDocument();
+    expect(within(unidadeCriada!).getByRole("img", { name: "Unidade" })).toBeInTheDocument();
+    expect(within(unidadeCriada!).getByRole("button", { name: "101" })).toBeInTheDocument();
+    expect(await screen.findByText("Unidade “101” adicionada com sucesso.")).toBeInTheDocument();
   });
 
   it("trata empreendimento inexistente", async () => {
@@ -637,12 +932,12 @@ describe("novo sistema de rotas", () => {
     const user = userEvent.setup();
     montarRota("/admin/obras");
 
-    await user.click(await screen.findByRole("link", { name: "Visualizar" }));
+    await user.click(await screen.findByRole("link", { name: "Abrir" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Carregando página...");
     concluirCarregamento(empreendimento);
     expect(
-      await screen.findByRole("heading", { name: "Visualizar empreendimento" }),
+      await screen.findByRole("heading", { name: "Residencial Aurora" }),
     ).toBeInTheDocument();
   });
 
@@ -756,12 +1051,28 @@ describe("novo sistema de rotas", () => {
     const localAtualizado = { ...local, nome: "Bloco Sul", ordem: 2 };
     obterEstruturaFisicaMock
       .mockResolvedValueOnce([{ ...local, filhos: [] }])
+      .mockResolvedValueOnce([{ ...local, filhos: [] }])
       .mockResolvedValue([{ ...localAtualizado, filhos: [] }]);
     atualizarLocalMock.mockResolvedValue(localAtualizado);
     montarRota("/admin/empreendimentos/12/estrutura?localId=32");
 
-    await user.click(await screen.findByRole("button", { name: "Editar local" }));
-    const formulario = screen.getByRole("form", { name: "Editar Bloco Norte" });
+    const painel = await screen.findByRole("complementary", { name: "Bloco Norte" });
+    expect(within(painel).getByText("Local superior").parentElement).toHaveTextContent("Residencial Aurora");
+    expect(within(painel).getByText("Ordem").parentElement).toHaveTextContent("1");
+    expect(within(painel).getByText("Locais filhos").parentElement).toHaveTextContent("0 locais");
+
+    await user.click(within(painel).getByRole("button", { name: "Editar local" }));
+    let formulario = screen.getByRole("form", { name: "Editar Bloco Norte" });
+    await user.clear(within(formulario).getByLabelText(/^Nome/));
+    await user.click(within(formulario).getByRole("button", { name: "Salvar alterações" }));
+    expect(await within(formulario).findByRole("alert")).toHaveTextContent("Nome é obrigatório");
+    expect(atualizarLocalMock).not.toHaveBeenCalled();
+
+    await user.click(within(formulario).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("form", { name: "Editar Bloco Norte" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Editar local" }));
+    formulario = screen.getByRole("form", { name: "Editar Bloco Norte" });
     const nome = within(formulario).getByLabelText(/^Nome/);
     await user.clear(nome);
     await user.type(nome, "Bloco Sul");
@@ -777,8 +1088,8 @@ describe("novo sistema de rotas", () => {
       expect.anything(),
     );
     expect(await screen.findByRole("heading", { name: "Bloco Sul" })).toBeInTheDocument();
-    expect(screen.getByRole("treeitem", { name: /Bloco Sul/ })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: "Bloco Sul" })).toHaveAttribute(
+      "aria-current",
       "true",
     );
   });

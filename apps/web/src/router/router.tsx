@@ -12,13 +12,21 @@ import PublicLayout from "../layouts/PublicLayout/PublicLayout";
 import FormularioEmpreendimento from "../modulos/empreendimentos/componentes/FormularioEmpreendimento";
 import FormularioEdicaoEmpreendimento from "../modulos/empreendimentos/componentes/FormularioEdicaoEmpreendimento";
 import DetalhesEmpreendimento from "../modulos/empreendimentos/componentes/DetalhesEmpreendimento";
+import LayoutEmpreendimentos from "../modulos/empreendimentos/componentes/LayoutEmpreendimentos";
+import ContratosEmpreendimento from "../modulos/empreendimentos/componentes/ContratosEmpreendimento";
+import MedicoesEmpreendimento from "../modulos/empreendimentos/componentes/MedicoesEmpreendimento";
 import StructureManagementPage from "../modulos/empreendimentos/componentes/StructureManagementPage";
 import TaxonomyEditor from "../modulos/empreendimentos/componentes/TaxonomyEditor";
+import ProtocolEditor from "../modulos/evidencias/componentes/ProtocolEditor/ProtocolEditor";
+import ProtocolList from "../modulos/evidencias/componentes/ProtocolEditor/ProtocolList";
+import { carregarProtocoloEditor } from "../features/evidencias/protocolos.loader";
+import { alterarProtocoloEditor } from "../features/evidencias/protocolos.action";
 import ListaEmpreendimentos from "../modulos/empreendimentos/componentes/ListaEmpreendimentos";
-import ProtocolEditor from "../modulos/protocolos/componentes/ProtocolEditor";
+import ProtocolEditorLegado from "../modulos/protocolos/componentes/ProtocolEditor";
 import EvidenceCapturePage from "../modulos/protocolos/componentes/EvidenceCapturePage";
 import Formulario from "../modulos/usuarios/componentes/Formulario";
 import ListaUsuarios from "../modulos/usuarios/componentes/ListaUsuarios";
+import EvidenceGallery from "../modulos/evidencias/componentes/EvidenceGallery";
 import ErroRota, { PaginaNaoEncontrada } from "../pages/ErroRota/ErroRota";
 import Home from "../pages/Home/Home";
 import Login from "../pages/Login/Login";
@@ -40,6 +48,8 @@ import { carregarEditorProtocolos } from "../features/protocolos/protocolos.load
 import { adicionarEvidencia } from "../features/protocolos/evidencias.action";
 import { carregarChecklistEvidencias } from "../features/protocolos/evidencias.loader";
 import { alterarUsuario } from "../features/usuarios/usuarios.action";
+import { carregarContratosEmpreendimento } from "../features/contratos/contratos.loader";
+import { carregarMedicoesEmpreendimento } from "../features/evidencias/medicoes.loader";
 
 async function carregarUsuariosComoAdmin(args: LoaderFunctionArgs) {
   await exigirAcessoAoPainel(args);
@@ -49,6 +59,16 @@ async function carregarUsuariosComoAdmin(args: LoaderFunctionArgs) {
 async function alterarUsuarioComoAdmin(args: ActionFunctionArgs) {
   await exigirAcessoAoPainel(args);
   return alterarUsuario(args);
+}
+
+async function carregarEditorProtocoloAutenticado(args: LoaderFunctionArgs) {
+  await exigirAcessoAoPainel(args);
+  return carregarProtocoloEditor(args);
+}
+
+async function alterarEditorProtocoloAutenticado(args: ActionFunctionArgs) {
+  await exigirAcessoAoPainel(args);
+  return alterarProtocoloEditor(args);
 }
 export const rotas: RouteObject[] = [
   {
@@ -107,65 +127,140 @@ export const rotas: RouteObject[] = [
           {
             path: "obras",
             loader: carregarEmpreendimentos,
+            element: (
+              <PaginaPainel
+                titulo=""
+                subtitulo=""
+                className="pagina-painel--larga"
+              >
+                <ListaEmpreendimentos />
+              </PaginaPainel>
+            ),
+          },
+          {
+            path: "empreendimentos/novo",
             action: cadastrarEmpreendimento,
             element: (
               <PaginaPainel
-                titulo="Empreendimentos"
-                subtitulo="Cadastre e gerencie as raízes da estrutura física das obras."
+                titulo=""
+                subtitulo=""
+                className="pagina-painel--larga"
               >
-                <ListaEmpreendimentos />
                 <FormularioEmpreendimento />
               </PaginaPainel>
             ),
           },
           {
             path: "empreendimentos/:empreendimentoId",
+            id: "empreendimento",
             loader: carregarEmpreendimento,
-            element: (
-              <PaginaPainel
-                titulo="Visualizar empreendimento"
-                subtitulo="Consulte os dados gerais da obra selecionada."
-              >
-                <DetalhesEmpreendimento />
-              </PaginaPainel>
-            ),
+            errorElement: <ErroRota />,
+            element: <LayoutEmpreendimentos />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <PaginaPainel
+                    titulo=""
+                    subtitulo=""
+                  >
+                    <DetalhesEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "editar",
+                loader: carregarEmpreendimento,
+                action: editarEmpreendimento,
+                element: (
+                  <PaginaPainel
+                    titulo="Editar empreendimento"
+                    subtitulo="Atualize os dados gerais sem alterar a estrutura física da obra."
+                  >
+                    <FormularioEdicaoEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "estrutura",
+                loader: carregarEstruturaFisica,
+                action: cadastrarLocalRaiz,
+                element: (
+                  <PaginaPainel
+                    titulo=""
+                    subtitulo=""
+                  >
+                    <StructureManagementPage />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "taxonomia",
+                loader: carregarTaxonomia,
+                action: alterarTaxonomia,
+                element: (
+                  <PaginaPainel
+                    titulo=""
+                    subtitulo=""
+                  >
+                    <TaxonomyEditor />
+                  </PaginaPainel>
+                ),
+              },
+              ...["novo", ":protocoloId"].map((destino): RouteObject => ({
+                path: `taxonomia/marcos/:marcoId/protocolos/${destino}`,
+                loader: carregarEditorProtocoloAutenticado,
+                action: alterarEditorProtocoloAutenticado,
+                element: (
+                  <PaginaPainel
+                    titulo=""
+                    subtitulo=""
+                  >
+                    <ProtocolEditor />
+                  </PaginaPainel>
+                ),
+              })),
+              {
+                path: "taxonomia/marcos/:marcoId/protocolos",
+                loader: carregarEditorProtocoloAutenticado,
+                element: <PaginaPainel titulo="" subtitulo=""><ProtocolList /></PaginaPainel>,
+              },
+              {
+                path: "contratos",
+                loader: carregarContratosEmpreendimento,
+                element: (
+                  <PaginaPainel titulo="Contratos" subtitulo="Contratos vinculados a este empreendimento.">
+                    <ContratosEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "medicoes",
+                loader: carregarMedicoesEmpreendimento,
+                element: (
+                  <PaginaPainel titulo="" subtitulo="">
+                    <MedicoesEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "documentos",
+                element: (
+                  <PaginaPainel titulo="" subtitulo="">
+                    <EvidenceGallery />
+                  </PaginaPainel>
+                ),
+              },
+            ],
           },
           {
-            path: "empreendimentos/:empreendimentoId/editar",
-            loader: carregarEmpreendimento,
-            action: editarEmpreendimento,
+            path: "empreendimentos/:empreendimentoId/evidencias",
             element: (
               <PaginaPainel
-                titulo="Editar empreendimento"
-                subtitulo="Atualize os dados gerais sem alterar a estrutura física da obra."
+                titulo="Galeria de evidências"
+                subtitulo="Consulte e filtre os registros visuais do avanço da obra."
               >
-                <FormularioEdicaoEmpreendimento />
-              </PaginaPainel>
-            ),
-          },
-          {
-            path: "empreendimentos/:empreendimentoId/estrutura",
-            loader: carregarEstruturaFisica,
-            action: cadastrarLocalRaiz,
-            element: (
-              <PaginaPainel
-                titulo="Estrutura física"
-                subtitulo="Gerencie a organização física do empreendimento selecionado."
-              >
-                <StructureManagementPage />
-              </PaginaPainel>
-            ),
-          },
-          {
-            path: "empreendimentos/:empreendimentoId/taxonomia",
-            loader: carregarTaxonomia,
-            action: alterarTaxonomia,
-            element: (
-              <PaginaPainel
-                titulo="Editor de taxonomia"
-                subtitulo="Personalize etapas, subetapas e marcos do empreendimento."
-              >
-                <TaxonomyEditor />
+                <EvidenceGallery />
               </PaginaPainel>
             ),
           },
@@ -191,7 +286,7 @@ export const rotas: RouteObject[] = [
                 titulo="Protocolos de evidências"
                 subtitulo="Padronize os registros exigidos para a conclusão dos marcos."
               >
-                <ProtocolEditor />
+                <ProtocolEditorLegado />
               </PaginaPainel>
             ),
           },
@@ -199,15 +294,6 @@ export const rotas: RouteObject[] = [
             path: "contratos",
             element: (
               <PaginaPainel titulo="Contratos" subtitulo="Consulte e administre os contratos." />
-            ),
-          },
-          {
-            path: "medicoes",
-            element: (
-              <PaginaPainel
-                titulo="Medições"
-                subtitulo="Registre e acompanhe as medições das obras."
-              />
             ),
           },
           {

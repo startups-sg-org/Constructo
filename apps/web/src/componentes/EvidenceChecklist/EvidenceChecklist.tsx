@@ -1,88 +1,87 @@
-import ProtocolStatusIndicator from "../ProtocolStatusIndicator/ProtocolStatusIndicator";
-import type { StatusProtocolo } from "../../features/protocolos/protocolos.service";
+import type {
+    ProtocoloEvidencia,
+    ProtocoloEvidenciaStatus,
+} from "../../features/evidencias/evidencias.service";
+import type {
+    ProtocoloEvidencia as ProtocoloLegado,
+    StatusProtocolo,
+} from "../../features/protocolos/protocolos.service";
 import "./EvidenceChecklist.css";
 
 type EvidenceChecklistProps = {
-    status: StatusProtocolo;
-    onSelectItem?: (itemId: number) => void;
+    protocolo?: ProtocoloEvidencia;
+    status: ProtocoloEvidenciaStatus | StatusProtocolo;
+    itemSelecionadoId?: number | null;
+    onSelecionarItem?: (itemId: number) => void;
     selecionadoId?: number | null;
+    onSelectItem?: (itemId: number) => void;
 };
 
 export default function EvidenceChecklist({
+    protocolo,
     status,
+    itemSelecionadoId = null,
+    onSelecionarItem,
+    selecionadoId = null,
     onSelectItem,
-    selecionadoId,
 }: EvidenceChecklistProps) {
-    if (status.estado === "SEM_PROTOCOLO" || !status.protocolo) {
-        return (
-            <section className="evidence-checklist evidence-checklist--vazio">
-                <ProtocolStatusIndicator
-                    estado="SEM_PROTOCOLO"
-                    quantidadeRegistrada={0}
-                    quantidadeMinima={0}
-                />
-                <p>Este marco não exige um protocolo de evidências.</p>
-            </section>
-        );
-    }
-
-    const progresso = status.quantidade_minima === 0
-        ? (status.itens.length === 0
-            ? 100
-            : Math.round(100 * status.itens.filter((item) => item.concluido).length / status.itens.length))
-        : Math.min(100, Math.round(100 * status.quantidade_registrada / status.quantidade_minima));
+    const protocoloAtual: ProtocoloEvidencia | ProtocoloLegado | null =
+        protocolo ?? ("protocolo" in status ? status.protocolo : null);
+    const itens = protocoloAtual?.itens ?? ("itens" in status ? status.itens : []);
+    const itensPendentes = "itens_pendentes" in status
+        ? status.itens_pendentes
+        : status.itens_obrigatorios_pendentes;
+    const evidenciasRegistradas = "evidencias_registradas" in status
+        ? status.evidencias_registradas
+        : status.quantidade_registrada;
+    const protocoloId = protocoloAtual?.id ?? ("protocolo_id" in status ? status.protocolo_id : "evidencias");
+    const pendentes = new Set(itensPendentes.map((item) => item.id));
+    const itemSelecionado = itemSelecionadoId ?? selecionadoId;
+    const selecionarItem = onSelecionarItem ?? onSelectItem;
+    const percentual = status.quantidade_minima > 0
+        ? Math.min(100, Math.round((evidenciasRegistradas / status.quantidade_minima) * 100))
+        : 100;
 
     return (
-        <section className="evidence-checklist" aria-labelledby="evidence-checklist-title">
-            <header className="evidence-checklist__header">
+        <section className="evidence-checklist" aria-labelledby={`protocolo-${protocoloId}`}>
+            <header className="evidence-checklist__cabecalho">
                 <div>
-                    <span className="evidence-checklist__eyebrow">Protocolo de evidências</span>
-                    <h3 id="evidence-checklist-title">{status.protocolo.nome}</h3>
+                    <p className="evidence-checklist__etiqueta">Protocolo de evidências</p>
+                    <h2 id={`protocolo-${protocoloId}`}>{protocoloAtual?.nome ?? "Checklist"}</h2>
                 </div>
-                <ProtocolStatusIndicator
-                    estado={status.estado}
-                    quantidadeRegistrada={status.quantidade_registrada}
-                    quantidadeMinima={status.quantidade_minima}
-                    pendencias={status.pendencias}
-                    compacto
-                />
+                <strong className="evidence-checklist__quantidade">
+                    {evidenciasRegistradas} / {status.quantidade_minima}
+                </strong>
             </header>
-
-            <div className="evidence-checklist__progress">
-                <div>
-                    <span>Evidências</span>
-                    <strong>{status.quantidade_registrada} / {status.quantidade_minima}</strong>
-                </div>
-                <progress value={progresso} max={100} aria-label="Progresso geral do protocolo" />
+            <div className="evidence-checklist__progresso" aria-label={`${percentual}% do mínimo registrado`}>
+                <div className="evidence-checklist__barra"><span style={{ width: `${percentual}%` }} /></div>
+                <span>{percentual}% do mínimo registrado</span>
             </div>
-
-            <ul className="evidence-checklist__items">
-                {status.itens.map((item) => (
-                    <li
-                        key={item.id}
-                        className={item.concluido ? "is-complete" : "is-pending"}
-                    >
-                        <button
-                            type="button"
-                            aria-pressed={selecionadoId === item.id}
-                            onClick={() => onSelectItem?.(item.id)}
-                            disabled={!onSelectItem}
+            <ul className="evidence-checklist__itens">
+                {itens.map((item) => {
+                    const pendente = pendentes.has(item.id);
+                    const selecionado = itemSelecionado === item.id;
+                    const conteudo = (
+                        <>
+                            <span className="evidence-checklist__icone" aria-hidden="true">
+                                {pendente ? "□" : "✓"}
+                            </span>
+                            <span className="evidence-checklist__nome">{item.nome}</span>
+                            {item.obrigatorio && <span className="evidence-checklist__obrigatorio">Obrigatório</span>}
+                        </>
+                    );
+                    return (
+                        <li
+                            className={`evidence-checklist__item${pendente ? " evidence-checklist__item--pendente" : ""}${selecionado ? " evidence-checklist__item--selecionado" : ""}`}
+                            key={item.id}
                         >
-                            <span className="evidence-checklist__check" aria-hidden="true">
-                                {item.concluido ? "✓" : ""}
-                            </span>
-                            <span>
-                                <strong>{item.nome}</strong>
-                                {item.descricao && <small>{item.descricao}</small>}
-                            </span>
-                            {item.obrigatorio && (
-                                <span className="evidence-checklist__required">Obrigatório</span>
-                            )}
-                        </button>
-                    </li>
-                ))}
+                            {selecionarItem ? (
+                                <button type="button" onClick={() => selecionarItem(item.id)}>{conteudo}</button>
+                            ) : <div>{conteudo}</div>}
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     );
 }
-

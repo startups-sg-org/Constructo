@@ -1,98 +1,59 @@
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import type {
+    ProtocoloEvidencia,
+    ProtocoloEvidenciaStatus,
+} from "../../features/evidencias/evidencias.service";
 import EvidenceChecklist from "./EvidenceChecklist";
-import type { StatusProtocolo } from "../../features/protocolos/protocolos.service";
 
-const status: StatusProtocolo = {
-    estado: "INCOMPLETO",
-    protocolo: {
-        id: 1,
-        nome: "Impermeabilização",
-        descricao: "Documentação",
-        quantidade_minima: 5,
-        criado_em: "2026-09-28T12:00:00Z",
-        atualizado_em: "2026-09-28T12:00:00Z",
-        itens: [],
-    },
-    quantidade_registrada: 3,
+const protocolo: ProtocoloEvidencia = {
+    id: 1,
+    marco_id: 7,
+    nome: "Impermeabilização",
+    descricao: null,
     quantidade_minima: 5,
-    quantidade_atendida: false,
+    criado_em: "2026-10-10T00:00:00Z",
+    atualizado_em: "2026-10-10T00:00:00Z",
     itens: [
-        {
-            id: 10,
-            nome: "Visão geral",
-            descricao: null,
-            obrigatorio: true,
-            ordem: 0,
-            concluido: true,
-            evidencias_registradas: 1,
-        },
-        {
-            id: 11,
-            nome: "Teste",
-            descricao: "Registrar o resultado",
-            obrigatorio: true,
-            ordem: 1,
-            concluido: false,
-            evidencias_registradas: 0,
-        },
-        {
-            id: 12,
-            nome: "Detalhe lateral",
-            descricao: null,
-            obrigatorio: false,
-            ordem: 2,
-            concluido: false,
-            evidencias_registradas: 0,
-        },
+        { id: 1, protocolo_id: 1, nome: "Visão geral", descricao: null, obrigatorio: true, ordem: 0, criado_em: "", atualizado_em: "" },
+        { id: 2, protocolo_id: 1, nome: "Ralo", descricao: null, obrigatorio: true, ordem: 1, criado_em: "", atualizado_em: "" },
+        { id: 3, protocolo_id: 1, nome: "Detalhe lateral", descricao: null, obrigatorio: false, ordem: 2, criado_em: "", atualizado_em: "" },
     ],
-    itens_obrigatorios_pendentes: [],
-    pendencias: ["quantidade mínima: 3 de 5 evidências", "item obrigatório sem evidência: Teste"],
+};
+
+const status: ProtocoloEvidenciaStatus = {
+    protocolo_id: 1,
+    quantidade_minima: 5,
+    evidencias_registradas: 3,
+    quantidade_atendida: false,
+    itens_pendentes: [{ id: 2, nome: "Ralo", ordem: 1 }],
+    itens_obrigatorios_atendidos: false,
 };
 
 describe("EvidenceChecklist", () => {
-    it("mostra progresso, itens concluídos, pendentes e obrigatórios", () => {
-        render(<EvidenceChecklist status={status} />);
+    it("identifica itens atendidos, pendentes e opcionais", () => {
+        render(<EvidenceChecklist protocolo={protocolo} status={status} />);
 
         expect(screen.getByRole("heading", { name: "Impermeabilização" })).toBeInTheDocument();
         expect(screen.getByText("3 / 5")).toBeInTheDocument();
-        expect(screen.getByRole("progressbar", { name: /progresso geral/i })).toHaveValue(60);
-        expect(screen.getByText("Visão geral").closest("li")).toHaveClass("is-complete");
-        expect(screen.getByText("Teste").closest("li")).toHaveClass("is-pending");
+        expect(screen.getByText("Visão geral")).toHaveTextContent("Visão geralObrigatório");
+        expect(screen.getByText("Ralo")).toBeInTheDocument();
+        expect(screen.getByText("Detalhe lateral")).toBeInTheDocument();
         expect(screen.getAllByText("Obrigatório")).toHaveLength(2);
     });
 
-    it("permite selecionar o item para relacionar a próxima evidência", async () => {
-        const selecionar = vi.fn();
-        render(<EvidenceChecklist status={status} onSelectItem={selecionar} />);
-
-        await userEvent.click(screen.getByRole("button", { name: /teste/i }));
-        expect(selecionar).toHaveBeenCalledWith(11);
-    });
-
-    it("define claramente o comportamento sem protocolo", () => {
+    it("permite selecionar um item", () => {
+        const onSelecionarItem = vi.fn();
         render(
-            <MemoryRouter>
-                <EvidenceChecklist
-                    status={{
-                        estado: "SEM_PROTOCOLO",
-                        protocolo: null,
-                        quantidade_registrada: 0,
-                        quantidade_minima: 0,
-                        quantidade_atendida: true,
-                        itens: [],
-                        itens_obrigatorios_pendentes: [],
-                        pendencias: [],
-                    }}
-                />
-            </MemoryRouter>,
+            <EvidenceChecklist
+                protocolo={protocolo}
+                status={status}
+                onSelecionarItem={onSelecionarItem}
+            />,
         );
 
-        expect(screen.getByText("Sem protocolo")).toBeInTheDocument();
-        expect(screen.getByText(/não exige um protocolo/i)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: /Ralo/ }));
+        expect(onSelecionarItem).toHaveBeenCalledWith(2);
     });
 });
-
