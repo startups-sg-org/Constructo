@@ -31,6 +31,7 @@ Este repositório divide sua documentação nas seguintes partes:
 3. **[ORIENTACOES.md](docs/ORIENTACOES.md)** — convenções práticas de desenvolvimento;
 4. **[STACK_TECNOLOGICA.md](docs/STACK_TECNOLOGICA.md)** — tecnologias adotadas e papel de cada componente;
 5. **[EVOLUCAO_FUTURA.md](docs/EVOLUCAO_FUTURA.md)** — recursos planejados para depois da entrega acadêmica.
+6. **[APRESENTAÇÂO](https://docs.google.com/presentation/d/1uQY6DzLWbu-X3zx9U3bKnA0ORNaARdalDwjyThqMRho/edit?usp=sharing) - Slide de aprensentação do projeto.
 
 ---
 
