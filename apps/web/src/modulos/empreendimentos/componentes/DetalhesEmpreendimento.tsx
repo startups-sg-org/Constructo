@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router-dom";
 import type { EstruturaLocal } from "@constructo/shared";
 
+import {
+    obterProgressoEmpreendimento,
+    type ProgressoEmpreendimento,
+} from "../../../features/contratos/contratos.service";
 import { carregarEmpreendimento } from "../../../features/empreendimentos/empreendimentos.loader";
 import {
     obterEstruturaFisica,
@@ -27,63 +31,86 @@ export default function DetalhesEmpreendimento() {
     const [estadoEstrutura, setEstadoEstrutura] = useState<EstadoRecurso>("carregando");
     const [protocolosRecentes, setProtocolosRecentes] = useState<ProtocoloEvidenciaResumo[]>([]);
     const [estadoAtividade, setEstadoAtividade] = useState<EstadoRecurso>("carregando");
+    const [progresso, setProgresso] = useState<ProgressoEmpreendimento | null>(null);
+    const [estadoProgresso, setEstadoProgresso] = useState<EstadoRecurso>("carregando");
+
+    const empreendimentoId = empreendimento?.id;
 
     useEffect(() => {
-        if (!empreendimento) return;
+        if (!empreendimentoId) return;
 
-        let ativo = true;
+        const controller = new AbortController();
 
-        obterTaxonomia(empreendimento.id)
+        obterTaxonomia(empreendimentoId, { signal: controller.signal })
             .then((dados) => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setTaxonomia(dados);
                 setEstadoTaxonomia("disponivel");
             })
             .catch((erro) => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setEstadoTaxonomia(erro instanceof ApiError && erro.status === 404 ? "ausente" : "erro");
             });
 
-        return () => { ativo = false; };
-    }, [empreendimento]);
+        return () => controller.abort();
+    }, [empreendimentoId]);
 
     useEffect(() => {
-        if (!empreendimento) return;
+        if (!empreendimentoId) return;
 
-        let ativo = true;
+        const controller = new AbortController();
 
-        listarProtocolosRecentes(empreendimento.id)
+        listarProtocolosRecentes(empreendimentoId, { signal: controller.signal })
             .then((protocolos) => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setProtocolosRecentes(protocolos);
                 setEstadoAtividade("disponivel");
             })
             .catch(() => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setEstadoAtividade("erro");
             });
 
-        return () => { ativo = false; };
-    }, [empreendimento]);
+        return () => controller.abort();
+    }, [empreendimentoId]);
 
     useEffect(() => {
-        if (!empreendimento) return;
+        if (!empreendimentoId) return;
 
-        let ativo = true;
+        const controller = new AbortController();
 
-        obterEstruturaFisica(empreendimento.id)
+        obterEstruturaFisica(empreendimentoId, { signal: controller.signal })
             .then((estrutura) => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setResumoEstrutura(contarResumoEstrutura(estrutura));
                 setEstadoEstrutura("disponivel");
             })
             .catch(() => {
-                if (!ativo) return;
+                if (controller.signal.aborted) return;
                 setEstadoEstrutura("erro");
             });
 
-        return () => { ativo = false; };
-    }, [empreendimento]);
+        return () => controller.abort();
+    }, [empreendimentoId]);
+
+    useEffect(() => {
+        if (!empreendimentoId) return;
+
+        const controller = new AbortController();
+
+        obterProgressoEmpreendimento(empreendimentoId, { signal: controller.signal })
+            .then((dados) => {
+                if (controller.signal.aborted) return;
+                setProgresso(dados);
+                setEstadoProgresso("disponivel");
+            })
+            .catch(() => {
+                if (controller.signal.aborted) return;
+                setEstadoProgresso("erro");
+            });
+
+        return () => controller.abort();
+    }, [empreendimentoId]);
 
     if (!empreendimento) return null;
 
@@ -104,10 +131,19 @@ export default function DetalhesEmpreendimento() {
             <div className="grid min-w-0 items-start gap-4 min-[1100px]:grid-cols-[minmax(300px,0.38fr)_minmax(0,0.62fr)]">
                 <div className="grid min-w-0 gap-4">
                     <ResumoGeralEmpreendimento empreendimento={empreendimento} />
-                    <ResumoAvancoFisico estadoEstrutura={estadoEstrutura} resumoEstrutura={resumoEstrutura} />
+                    <ResumoAvancoFisico
+                        estadoEstrutura={estadoEstrutura}
+                        resumoEstrutura={resumoEstrutura}
+                        estadoProgresso={estadoProgresso}
+                        progresso={progresso}
+                    />
                 </div>
                 <div className="grid min-w-0 gap-4">
-                    <MacroetapasEmpreendimento estado={estadoTaxonomia} taxonomia={taxonomia} />
+                    <MacroetapasEmpreendimento
+                        estado={estadoTaxonomia}
+                        taxonomia={taxonomia}
+                        progresso={progresso}
+                    />
                     <AtividadeRecenteEmpreendimento estado={estadoAtividade} protocolos={protocolosRecentes} />
                 </div>
             </div>

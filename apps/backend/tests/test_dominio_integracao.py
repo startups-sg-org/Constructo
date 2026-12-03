@@ -3,6 +3,7 @@
 Concorrência e execução Alembic em PostgreSQL precisam de verificação própria.
 """
 
+from decimal import Decimal
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -44,6 +45,8 @@ from backend.modulos.dominio.servicos import (
     buscar_local,
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_empreendimento,
+    calcular_progresso_etapa,
+    calcular_progresso_local,
     calcular_progresso_unidade,
     criar_empreendimento,
     criar_etapa,
@@ -483,6 +486,130 @@ def test_local_obra_persiste_campos_e_relacionamentos():
     asyncio.run(executar())
 
 
+def test_calcula_progresso_da_etapa_com_subetapas_e_reabertura():
+    async def executar():
+        engine, factory = await cenario()
+        try:
+            async with factory() as session:
+                gestor, _, _, obra, _, taxonomia, _ = await base(session)
+                await vincular_gestor(session, gestor.id, obra.id)
+                torre = await criar_local(
+                    session,
+                    LocalCriar(empreendimento_id=obra.id, nome="A", tipo=TipoLocal.TORRE),
+                )
+                bloco_vazio = await criar_local(
+                    session,
+                    LocalCriar(empreendimento_id=obra.id, nome="B", tipo=TipoLocal.BLOCO),
+                )
+                pavimento = await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=torre.id,
+                        nome="7",
+                        tipo=TipoLocal.PAVIMENTO,
+                    ),
+                )
+                unidade = await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=pavimento.id,
+                        nome="704",
+                        tipo=TipoLocal.UNIDADE,
+                    ),
+                )
+                await criar_local(
+                    session,
+                    LocalCriar(
+                        empreendimento_id=obra.id,
+                        parent_id=pavimento.id,
+                        nome="705",
+                        tipo=TipoLocal.UNIDADE,
+                    ),
+                )
+                etapa = await criar_etapa(
+                    session, EtapaCriar(taxonomia_id=taxonomia.id, nome="Estrutura")
+                )
+                subetapa = await criar_etapa(
+                    session,
+                    EtapaCriar(
+                        taxonomia_id=taxonomia.id,
+                        parent_id=etapa.id,
+                        nome="Concreto",
+                    ),
+                )
+                sem_marcos = await criar_etapa(
+                    session, EtapaCriar(taxonomia_id=taxonomia.id, nome="Acabamentos")
+                )
+                marcos = [
+                    await criar_marco(session, MarcoCriar(etapa_id=etapa.id, nome="Formas")),
+                    await criar_marco(session, MarcoCriar(etapa_id=subetapa.id, nome="Laje")),
+                    await criar_marco(session, MarcoCriar(etapa_id=subetapa.id, nome="Cura")),
+                ]
+                progressos = [
+                    await criar_progresso(
+                        session,
+                        ProgressoMarcoCriar(local_obra_id=unidade.id, marco_id=marco.id),
+                    )
+                    for marco in marcos[:2]
+                ]
+                await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
+                await alterar_estado(session, progressos[0].id, EstadoMarco.CONCLUIDO)
+                await alterar_estado(session, progressos[1].id, EstadoMarco.EM_ANDAMENTO)
+
+                resumo = await calcular_progresso_etapa(
+                    session, etapa.id, unidade.id, usuario_id=gestor.id
+                )
+                assert resumo == {
+                    "etapa_id": etapa.id,
+                    "local_obra_id": unidade.id,
+                    "total_marcos": 3,
+                    "concluidos": 1,
+                    "em_andamento": 1,
+                    "nao_iniciados": 1,
+                    "percentual": 33,
+                }
+                unidade_resumo = await calcular_progresso_local(session, unidade.id)
+                assert unidade_resumo["total_marcos"] == 3
+                assert unidade_resumo["concluidos"] == 1
+                assert unidade_resumo["em_andamento"] == 1
+                assert unidade_resumo["nao_iniciados"] == 1
+                assert unidade_resumo["percentual"] == 33
+                assert [item["nome"] for item in unidade_resumo["progresso_por_etapa"]] == [
+                    "Estrutura", "Acabamentos"
+                ]
+                pavimento_resumo = await calcular_progresso_local(session, pavimento.id)
+                assert pavimento_resumo["quantidade_unidades"] == 2
+                assert pavimento_resumo["total_marcos"] == 6
+                assert pavimento_resumo["concluidos"] == 1
+                assert pavimento_resumo["em_andamento"] == 1
+                assert pavimento_resumo["nao_iniciados"] == 4
+                assert pavimento_resumo["percentual"] == 17
+                torre_resumo = await calcular_progresso_local(session, torre.id)
+                assert torre_resumo["quantidade_pavimentos"] == 1
+                assert torre_resumo["quantidade_unidades"] == 2
+                assert torre_resumo["total_marcos"] == 6
+                assert torre_resumo["percentual"] == 17
+                bloco_resumo = await calcular_progresso_local(session, bloco_vazio.id)
+                assert bloco_resumo["quantidade_pavimentos"] == 0
+                assert bloco_resumo["quantidade_unidades"] == 0
+                assert bloco_resumo["total_marcos"] == bloco_resumo["percentual"] == 0
+                await alterar_estado(session, progressos[0].id, EstadoMarco.EM_ANDAMENTO)
+                reaberto = await calcular_progresso_etapa(
+                    session, etapa.id, unidade.id, usuario_id=gestor.id
+                )
+                assert reaberto["percentual"] == 0
+                vazio = await calcular_progresso_etapa(
+                    session, sem_marcos.id, unidade.id, usuario_id=gestor.id
+                )
+                assert vazio["total_marcos"] == vazio["percentual"] == 0
+        finally:
+            await engine.dispose()
+
+    asyncio.run(executar())
+
+
 def test_progresso_publicacao_e_isolamento_de_empreendimento():
     async def executar():
         engine, factory = await cenario()
@@ -681,6 +808,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                     "em_andamento": 1,
                     "nao_iniciados": 4,
                     "percentual": 17,
+                    "percentual_fisico": Decimal("16.67"),
+                    "percentual_financeiro": Decimal("0.00"),
+                    "valor_contratado": Decimal("0.00"),
+                    "valor_medido": Decimal("0.00"),
                     "status": EstadoMarco.EM_ANDAMENTO,
                     "macroetapas": [
                         {
@@ -692,6 +823,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                             "em_andamento": 1,
                             "nao_iniciados": 2,
                             "percentual": 25,
+                            "percentual_fisico": Decimal("25.00"),
+                            "percentual_financeiro": Decimal("0.00"),
+                            "valor_contratado": Decimal("0.00"),
+                            "valor_medido": Decimal("0.00"),
                             "status": EstadoMarco.EM_ANDAMENTO,
                         },
                         {
@@ -703,6 +838,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                             "em_andamento": 0,
                             "nao_iniciados": 2,
                             "percentual": 0,
+                            "percentual_fisico": Decimal("0.00"),
+                            "percentual_financeiro": Decimal("0.00"),
+                            "valor_contratado": Decimal("0.00"),
+                            "valor_medido": Decimal("0.00"),
                             "status": EstadoMarco.NAO_INICIADO,
                         },
                     ],

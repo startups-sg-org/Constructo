@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Link, useLoaderData } from "react-router-dom";
+import { Link, useLoaderData, useLocation } from "react-router-dom";
 import type { Empreendimento } from "@constructo/shared";
 
 import EstadoVazio from "../../../componentes/EstadoVazio/EstadoVazio";
+import { FeedbackBanner } from "../../../componentes/ui";
 import { carregarEmpreendimentos } from "../../../features/empreendimentos/empreendimentos.loader";
 import { cn } from "../../../utils/classes";
 import { formatarDataEmpreendimento, obterClassesStatus, obterRotuloStatus } from "./empreendimentoFormatters";
@@ -11,9 +12,9 @@ type Ordenacao = "atualizado-desc" | "atualizado-asc" | "nome-asc" | "nome-desc"
 
 const classesPontoStatus: Record<Empreendimento["status"], string> = {
     PLANEJADO: "bg-accent",
-    EM_ANDAMENTO: "bg-[#e3b341]",
+    EM_ANDAMENTO: "bg-warning-700",
     CONCLUIDO: "bg-success-700",
-    INATIVO: "bg-[#8b949e]",
+    INATIVO: "bg-status-pending-fg",
 };
 
 const estilos = {
@@ -28,12 +29,12 @@ const estilos = {
     subtitulo: "text-[16px] leading-6 text-foreground-muted",
     acoes: "flex items-center gap-3 max-md:w-full",
     acaoSecundaria: "ds-focus-ring-offset flex h-10 items-center gap-2 rounded-md border border-border-control bg-surface-hover px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-surface-muted",
-    acaoPrimaria: "ds-focus-ring-offset flex h-10 items-center gap-2 rounded-md bg-[#1f6feb] px-4 text-[14px] font-medium text-white no-underline transition-colors hover:bg-[#388bfd] max-md:flex-1 max-md:justify-center",
+    acaoPrimaria: "ds-focus-ring-offset flex h-10 items-center gap-2 rounded-md bg-action-primary px-4 text-[14px] font-medium text-white no-underline transition-colors hover:bg-action-primary-hover max-md:flex-1 max-md:justify-center",
     filtros: "flex w-full items-center gap-3 max-md:flex-wrap",
-    busca: "flex h-10 min-w-72 flex-1 items-center gap-3 rounded-md border border-border-control bg-canvas px-4 focus-within:border-accent",
-    campoBusca: "!min-h-0 !w-full !border-0 !bg-transparent !p-0 !text-[15px] !leading-6 !text-foreground !shadow-none !outline-none placeholder:!text-foreground-muted",
+    busca: "flex h-10 min-w-72 flex-1 items-center gap-3 rounded-md border border-border-control bg-surface px-4 focus-within:border-accent",
+    campoBusca: "min-h-0 w-full border-0 bg-transparent p-0 text-[15px] leading-6 text-foreground shadow-none outline-none focus:ring-0 placeholder:text-foreground-muted",
     seletor: "relative flex h-10 items-center gap-2.5 rounded-md border border-border-control bg-surface-hover pl-4 text-foreground",
-    campoSeletor: "!min-h-0 !w-auto appearance-none !border-0 !bg-transparent !py-0 !pl-0 !pr-10 !text-[14px] !leading-5 !text-foreground !shadow-none !outline-none",
+    campoSeletor: "min-h-0 w-auto appearance-none border-0 bg-transparent py-0 pl-0 pr-10 text-[14px] leading-5 text-foreground shadow-none outline-none focus:ring-0",
     chevron: "pointer-events-none absolute right-3 text-sm text-foreground-muted",
     visualizacao: "flex h-10 items-center rounded-md border border-border-control bg-canvas",
     visualizacaoAtiva: "grid h-full w-10 place-items-center rounded-l-md bg-surface-hover text-foreground",
@@ -69,6 +70,10 @@ const estilos = {
 
 export default function ListaEmpreendimentos() {
     const empreendimentos = useLoaderData<typeof carregarEmpreendimentos>();
+    const location = useLocation();
+    const redirecionadoDeContratos =
+        Boolean((location.state as { avisoContratos?: boolean } | null)?.avisoContratos);
+    const [avisoDispensado, setAvisoDispensado] = useState(false);
     const [busca, setBusca] = useState("");
     const [status, setStatus] = useState<Empreendimento["status"] | "TODOS">("TODOS");
     const [ordenacao, setOrdenacao] = useState<Ordenacao>("atualizado-desc");
@@ -106,6 +111,14 @@ export default function ListaEmpreendimentos() {
 
     return (
         <section className={estilos.raiz} aria-labelledby="lista-empreendimentos-titulo">
+            {redirecionadoDeContratos && !avisoDispensado && (
+                <FeedbackBanner
+                    variant="info"
+                    message="Os contratos são gerenciados dentro de cada empreendimento. Selecione uma obra abaixo e acesse a aba Contratos."
+                    onDismiss={() => setAvisoDispensado(true)}
+                />
+            )}
+
             <div className={estilos.contexto}>
                 <div className={estilos.caminho} aria-label="Localização atual">
                     <span className="text-foreground-muted">constructo /</span>
@@ -319,7 +332,7 @@ function PainelPrevia({ empreendimento }: { empreendimento: Empreendimento | nul
                     <section className={estilos.secaoPrevia}>
                         <h3 className={estilos.rotuloPainel}>Ações rápidas</h3>
                         <div className={estilos.acoesRapidas}>
-                            <Link className={cn(estilos.acaoRapida, "border-accent bg-[rgb(31_111_235_/_12%)] text-foreground-strong")} to={`/admin/empreendimentos/${empreendimento.id}`}><i className="bi bi-box-arrow-up-right text-accent" aria-hidden="true" />Abrir empreendimento</Link>
+                            <Link className={cn(estilos.acaoRapida, "border-accent bg-accent/10 text-foreground-strong")} to={`/admin/empreendimentos/${empreendimento.id}`}><i className="bi bi-box-arrow-up-right text-accent" aria-hidden="true" />Abrir empreendimento</Link>
                             <Link className={estilos.acaoRapida} to={`/admin/empreendimentos/${empreendimento.id}/editar`}><i className="bi bi-pencil text-foreground-muted" aria-hidden="true" />Editar informações</Link>
                             <button className={estilos.acaoRapida} type="button" disabled><i className="bi bi-copy text-foreground-muted" aria-hidden="true" />Duplicar dados</button>
                             <button className={cn(estilos.acaoRapida, "text-error")} type="button" disabled><i className="bi bi-archive" aria-hidden="true" />Arquivar obra</button>

@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import "./BotaoAutenticacao.css";
+import Button from "../ui/Button";
 
 type BotaoAutenticacaoProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     carregando?: boolean;
@@ -11,33 +11,29 @@ export default function BotaoAutenticacao({
     carregando = false,
     children,
     textoCarregando,
-    className = "",
+    className,
     disabled,
+    type = "submit",
     ...props
 }: BotaoAutenticacaoProps) {
-    const estaDesabilitado = disabled || carregando;
-
     return (
-        <button
-            className={`botao primario botao-autenticacao ${className}`.trim()}
-            disabled={estaDesabilitado}
-            aria-busy={carregando || undefined}
-            data-carregando={carregando || undefined}
-            {...props}
-        >
-            <span aria-live="polite">
-                {carregando ? textoCarregando : children}
-            </span>
-            {carregando ? (
-                <span
-                    className="botao-autenticacao__carregando"
-                    aria-hidden="true"
-                />
-            ) : (
-                <svg viewBox="0 0 20 20" aria-hidden="true">
+        <Button
+            type={type}
+            variant="primary"
+            size="lg"
+            fullWidth
+            isLoading={carregando}
+            loadingText={textoCarregando}
+            disabled={disabled}
+            className={className}
+            rightIcon={
+                <svg className="h-4 w-4 fill-none stroke-current stroke-2" viewBox="0 0 20 20" aria-hidden="true">
                     <path d="M4 10h12M11 5l5 5-5 5" />
                 </svg>
-            )}
-        </button>
+            }
+            {...props}
+        >
+            {children}
+        </Button>
     );
 }

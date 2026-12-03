@@ -6,8 +6,9 @@ import {
     TIPOS_EVIDENCIA_PERMITIDOS,
 } from "../../features/evidencias/evidencias.service";
 import { ApiError } from "../../services/api";
+import { cn } from "../../utils/classes";
 import CabecalhoSecao from "../CabecalhoSecao/CabecalhoSecao";
-import "./UploadEvidencia.css";
+import { Button, FeedbackBanner } from "../ui";
 
 type UploadEvidenciaProps = {
     empreendimentoId: number;
@@ -92,7 +93,7 @@ export default function UploadEvidencia({ empreendimentoId }: UploadEvidenciaPro
     }
 
     return (
-        <section className="upload-evidencia" aria-labelledby={`${inputId}-titulo`}>
+        <section className="ds-panel grid gap-4 p-5" aria-labelledby={`${inputId}-titulo`}>
             <CabecalhoSecao
                 etiqueta="Progresso visual"
                 titulo="Adicionar evidência"
@@ -103,7 +104,12 @@ export default function UploadEvidencia({ empreendimentoId }: UploadEvidenciaPro
             />
 
             <div
-                className={`upload-evidencia__dropzone${arrastando ? " upload-evidencia__dropzone--ativa" : ""}`}
+                className={cn(
+                    "grid place-items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-colors",
+                    arrastando
+                        ? "border-brand bg-surface-selected"
+                        : "border-border-control bg-subtle",
+                )}
                 onDragEnter={(evento) => { evento.preventDefault(); setArrastando(true); }}
                 onDragOver={(evento) => evento.preventDefault()}
                 onDragLeave={() => setArrastando(false)}
@@ -112,40 +118,44 @@ export default function UploadEvidencia({ empreendimentoId }: UploadEvidenciaPro
                 <input
                     ref={inputRef}
                     id={inputId}
-                    className="upload-evidencia__input"
+                    className="sr-only"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     onChange={aoSelecionar}
                     disabled={enviando}
                 />
-                <p>Arraste uma imagem para cá ou</p>
-                <label className="botao secundario" htmlFor={inputId}>Selecionar imagem</label>
+                <p className="m-0 text-[13px] text-foreground-muted">Arraste uma imagem para cá ou</p>
+                <label
+                    className="ds-focus-ring inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border-control bg-card px-3.5 py-1.5 text-[13px] font-medium text-foreground-strong hover:bg-surface-hover"
+                    htmlFor={inputId}
+                >
+                    Selecionar imagem
+                </label>
             </div>
 
             {previewUrl && arquivo && (
-                <div className="upload-evidencia__preview">
-                    <img src={previewUrl} alt={`Pré-visualização de ${arquivo.name}`} />
-                    <div>
-                        <strong>{arquivo.name}</strong>
-                        <span>{(arquivo.size / 1024 / 1024).toFixed(2)} MB</span>
+                <div className="flex items-center gap-3 rounded-md border border-border-muted bg-subtle p-3">
+                    <img className="h-14 w-14 rounded object-cover" src={previewUrl} alt={`Pré-visualização de ${arquivo.name}`} />
+                    <div className="min-w-0 grid gap-0.5 text-[13px]">
+                        <strong className="truncate text-foreground-strong">{arquivo.name}</strong>
+                        <span className="text-[12px] text-foreground-muted">{(arquivo.size / 1024 / 1024).toFixed(2)} MB</span>
                     </div>
                 </div>
             )}
 
-            <div className="upload-evidencia__feedback" aria-live="polite">
-                {erro && <p className="feedback-painel feedback-painel--erro" role="alert">{erro}</p>}
-                {sucesso && <p className="feedback-painel feedback-painel--sucesso" role="status">{sucesso}</p>}
+            <div aria-live="polite">
+                {erro && <FeedbackBanner variant="error" message={erro} />}
+                {sucesso && <FeedbackBanner variant="success" message={sucesso} />}
             </div>
 
             {arquivo && (
-                <div className="barra-acoes">
-                    <button className="botao secundario" type="button" onClick={limparSelecao} disabled={enviando}>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button variant="secondary" size="sm" onClick={limparSelecao} disabled={enviando}>
                         Remover
-                    </button>
-                    <button className="botao primario" type="button" onClick={enviar} disabled={enviando}>
-                        {enviando && <span className="upload-evidencia__spinner" aria-hidden="true" />}
-                        {enviando ? "Enviando..." : "Enviar evidência"}
-                    </button>
+                    </Button>
+                    <Button variant="primary" size="sm" onClick={enviar} isLoading={enviando} loadingText="Enviando...">
+                        Enviar evidência
+                    </Button>
                 </div>
             )}
         </section>

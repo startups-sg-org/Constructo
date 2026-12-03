@@ -36,10 +36,10 @@ const estilos = {
     linhaTitulo: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
     titulo: "min-w-0 font-headline-xl text-headline-xl font-semibold tracking-[-0.02em] text-foreground-strong max-md:font-headline-xl-mobile max-md:text-headline-xl-mobile",
     metadados: "flex min-w-0 flex-wrap items-center gap-2 text-[13px] leading-5 text-foreground-muted",
-    abas: "ds-panel flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 [scrollbar-width:thin]",
-    aba: "ds-focus-ring-offset flex h-10 flex-none items-center gap-2 rounded-md px-3.5 text-[13px] font-medium leading-5 no-underline transition-colors",
-    abaAtiva: "bg-surface-hover text-foreground-strong",
-    abaInativa: "text-foreground-muted hover:bg-surface-muted hover:text-foreground-strong",
+    abas: "ds-panel flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto scroll-smooth p-1.5 [scrollbar-width:thin] snap-x",
+    aba: "ds-focus-ring-offset flex h-10 flex-none snap-start items-center gap-2 whitespace-nowrap rounded-md px-3.5 text-[13px] font-medium leading-5 no-underline transition-colors",
+    abaAtiva: "bg-surface-selected font-semibold text-brand",
+    abaInativa: "text-foreground-muted hover:bg-surface-hover hover:text-foreground-strong",
     conteudo: "min-w-0",
 } as const;
 

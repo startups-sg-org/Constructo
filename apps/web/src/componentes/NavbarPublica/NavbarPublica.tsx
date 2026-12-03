@@ -1,7 +1,7 @@
 import { useEffect, useState, type SVGProps } from "react";
 import { Link } from "react-router-dom";
+import { cn } from "../../utils/classes";
 import LogoConstructo from "../LogoConstructo/LogoConstructo";
-import "./NavbarPublica.css";
 
 type IconeProps = SVGProps<SVGSVGElement>;
 
@@ -27,19 +27,19 @@ export default function NavbarPublica() {
     }, [menuAberto]);
 
     return (
-        <header className="navbar-publica">
-            <div className="navbar-publica__conteudo">
+        <header className="sticky top-0 z-30 border-b border-border-muted bg-card/90 backdrop-blur-md">
+            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
                 <a
-                    className="navbar-publica__marca"
+                    className="flex items-center gap-2.5 font-display text-[19px] font-bold tracking-tight text-foreground-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     href="/#inicio"
                     aria-label="Constructo — ir para o início"
                 >
-                    <LogoConstructo className="navbar-publica__logo" />
+                    <LogoConstructo className="h-9 w-9 text-brand" />
                     <span>Constructo</span>
                 </a>
 
                 <button
-                    className="navbar-publica__alternar"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-control bg-subtle text-foreground-strong transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:hidden [&>svg]:h-5 [&>svg]:w-5"
                     type="button"
                     aria-label={menuAberto ? "Fechar menu de navegação" : "Abrir menu de navegação"}
                     aria-controls="navegacao-publica"
@@ -50,14 +50,21 @@ export default function NavbarPublica() {
                 </button>
 
                 <div
-                    className={"navbar-publica__menu" + (menuAberto ? " navbar-publica__menu--aberto" : "")}
+                    className={cn(
+                        "w-full items-center justify-between gap-6 md:flex md:w-auto md:flex-1 md:justify-end",
+                        menuAberto ? "grid border-t border-border-muted pt-3 md:border-t-0 md:pt-0" : "hidden md:flex",
+                    )}
                     id="navegacao-publica"
                 >
                     <nav aria-label="Navegação da página inicial">
-                        <ul className="navbar-publica__links">
+                        <ul className="m-0 flex list-none flex-col gap-2 p-0 md:flex-row md:items-center md:gap-6">
                             {linksNavegacao.map(({ rotulo, destino }) => (
                                 <li key={destino}>
-                                    <a href={destino} onClick={() => setMenuAberto(false)}>
+                                    <a
+                                        href={destino}
+                                        onClick={() => setMenuAberto(false)}
+                                        className="block rounded px-1 py-1 text-[14px] font-medium text-foreground no-underline transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                                    >
                                         {rotulo}
                                     </a>
                                 </li>
@@ -65,11 +72,17 @@ export default function NavbarPublica() {
                         </ul>
                     </nav>
 
-                    <div className="navbar-publica__acoes">
-                        <Link className="navbar-publica__entrar" to="/login">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                        <Link
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border-control bg-card px-4 py-2 text-[14px] font-semibold text-foreground-strong no-underline transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                            to="/login"
+                        >
                             Entrar
                         </Link>
-                        <Link className="navbar-publica__destaque" to="/cadastro">
+                        <Link
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 py-2 text-[14px] font-semibold text-white no-underline shadow-xs transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                            to="/cadastro"
+                        >
                             Começar agora
                         </Link>
                     </div>

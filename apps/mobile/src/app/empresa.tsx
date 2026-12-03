@@ -53,6 +53,7 @@ import { SubmissaoRapidaModal } from '../features/empresa/submissao-rapida';
 import { SincronizadorOffline } from '../features/empresa/sincronizador-offline';
 import { InspetorEvidenciaSheet } from '../features/empresa/inspetor-evidencia-sheet';
 import { ImageLightbox } from '../features/cliente/image-lightbox';
+import { ContratosSheet } from '../features/empresa/contratos-sheet';
 
 type AbaEmpresa = 'canteiro' | 'cronograma' | 'estrutura' | 'contratos';
 type FiltroStatusEvidencia = 'TODAS' | StatusValidacaoEvidencia;
@@ -95,6 +96,7 @@ export default function EmpresaScreen() {
 
   // Modais de Gestão Operacional (Obra, Etapa/Marco, Local, Contrato, Protocolo)
   const [sheetObrasAberto, setSheetObrasAberto] = useState<boolean>(false);
+  const [sheetContratosAberto, setSheetContratosAberto] = useState<boolean>(false);
   const [modoCriarObra, setModoCriarObra] = useState<boolean>(false);
   const [novaObraNome, setNovaObraNome] = useState<string>('');
   const [novaObraDescricao, setNovaObraDescricao] = useState<string>(
@@ -694,6 +696,17 @@ export default function EmpresaScreen() {
             </Typography>
             <Icon name="chevron-down" size={14} color={ConstructoColors.primaria} />
           </View>
+        </Pressable>
+        <Pressable
+          onPress={() => setSheetContratosAberto(true)}
+          style={[styles.trocarObraChip, { marginLeft: 8 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir contratos e medições"
+        >
+          <Icon name="contract" size={14} color={ConstructoColors.primaria} />
+          <Typography variant="caption" color="primary">
+            Contratos
+          </Typography>
         </Pressable>
       </View>
 
@@ -1505,7 +1518,7 @@ export default function EmpresaScreen() {
 
       {/* Inspetor de Evidência & Validação (#226, #227, #228) */}
       <InspetorEvidenciaSheet
-        visible={evidenciaInspecionada !== null}
+        visible={evidenciaInspecionada !== null && !lightboxUrl}
         evidencia={evidenciaInspecionada}
         indiceAtual={Math.max(0, indiceEvidenciaInspecionada)}
         totalEvidencias={evidenciasFiltradas.length}
@@ -1535,6 +1548,13 @@ export default function EmpresaScreen() {
         visible={Boolean(lightboxUrl)}
         imageUrl={lightboxUrl}
         onClose={() => setLightboxUrl(null)}
+      />
+
+      {/* Bottom Sheet: Contratos e Boletins de Medição */}
+      <ContratosSheet
+        visible={sheetContratosAberto}
+        empreendimentoId={obraSelecionada?.id ?? null}
+        onClose={() => setSheetContratosAberto(false)}
       />
 
       {/* Bottom Sheet: Trocar ou Criar Novo Empreendimento */}

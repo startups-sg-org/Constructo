@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useFetcher } from "react-router-dom";
+import { Button, FeedbackBanner, Input, Modal, Select } from "../../../componentes/ui";
 import { listarEmpreendimentos, obterEstruturaFisica } from "../../../features/empreendimentos/empreendimentos.service";
 import type { UsuariosActionData } from "../../../features/usuarios/usuarios.action";
 
@@ -95,216 +96,238 @@ export default function EditarUsuario({
     useEffect(() => {
         if (usuario.papel !== "COMPRADOR") return;
 
-        let montado = true;
-        void listarEmpreendimentos()
+        const controller = new AbortController();
+        void listarEmpreendimentos({ signal: controller.signal })
             .then((resultado) => {
-                if (montado) setEmpreendimentos(resultado);
+                if (controller.signal.aborted) return;
+                setEmpreendimentos(resultado);
+                setErroEmpreendimentos("");
             })
             .catch((erro: unknown) => {
-                if (montado) setErroEmpreendimentos(mensagemDeErro(erro, "Não foi possível carregar os empreendimentos."));
+                if (controller.signal.aborted) return;
+                setErroEmpreendimentos(mensagemDeErro(erro, "Não foi possível carregar os empreendimentos."));
             })
             .finally(() => {
-                if (montado) setCarregandoEmpreendimentos(false);
+                if (!controller.signal.aborted) setCarregandoEmpreendimentos(false);
             });
 
-        return () => {
-            montado = false;
-        };
+        return () => controller.abort();
     }, [usuario.papel]);
 
-    useEffect(() => {
-        if (usuario.papel !== "COMPRADOR" || !empreendimentoAtual) return;
+    const empreendimentoIdAtual = empreendimentoAtual?.id;
 
-        let montado = true;
-        void obterEstruturaFisica(empreendimentoAtual.id)
+    useEffect(() => {
+        if (usuario.papel !== "COMPRADOR" || !empreendimentoIdAtual) return;
+
+        const controller = new AbortController();
+        void obterEstruturaFisica(empreendimentoIdAtual, { signal: controller.signal })
             .then((estrutura) => {
-                if (!montado) return;
+                if (controller.signal.aborted) return;
                 setUnidades(listarUnidades(estrutura));
-                setUnidadesCarregadasPara(empreendimentoAtual.id);
+                setErroUnidades(null);
+                setUnidadesCarregadasPara(empreendimentoIdAtual);
             })
             .catch((erro: unknown) => {
-                if (!montado) return;
+                if (controller.signal.aborted) return;
                 setUnidades([]);
-                setUnidadesCarregadasPara(empreendimentoAtual.id);
+                setUnidadesCarregadasPara(empreendimentoIdAtual);
                 setErroUnidades({
-                    empreendimentoId: empreendimentoAtual.id,
+                    empreendimentoId: empreendimentoIdAtual,
                     mensagem: mensagemDeErro(erro, "Não foi possível carregar as unidades."),
                 });
             });
 
-        return () => {
-            montado = false;
-        };
-    }, [empreendimentoAtual, usuario.papel]);
+        return () => controller.abort();
+    }, [empreendimentoIdAtual, usuario.papel]);
 
     function mensagemCampo(campo: keyof EditUserData) {
         return errors[campo]?.message ?? erroAction?.campos?.[campo];
     }
 
     return (
-        <div className="editar-usuario__fundo" role="presentation">
-            <section
-                aria-labelledby="editar-usuario-titulo"
-                aria-modal="true"
-                className="editar-usuario"
-                role="dialog"
-            >
-                <div className="editar-usuario__cabecalho">
-                    <div>
-                        <span className="subtitulo">Gerenciar acesso</span>
-                        <h2 id="editar-usuario-titulo">Editar usuário</h2>
-                    </div>
-                    <button
-                        aria-label="Fechar edição"
-                        className="editar-usuario__fechar"
-                        disabled={salvando}
-                        onClick={aoCancelar}
-                        type="button"
-                    >
-                        ×
-                    </button>
-                </div>
-                <fetcher.Form
-                    className="editar-usuario__form"
-                    method="post"
-                    aria-busy={salvando}
-                    onSubmit={handleSubmit((data) => {
-                        const formulario = new FormData();
-                        formulario.set("intent", "update");
-                        formulario.set("usuarioId", String(usuarioId));
-                        for (const [campo, valor] of Object.entries(data)) {
-                            if (typeof valor !== "boolean" || valor) {
-                                formulario.set(campo, String(valor));
-                            }
+        <Modal
+            isOpen
+            onClose={aoCancelar}
+            title="Editar usuário"
+            subtitle="Gerenciar acesso"
+            size="lg"
+            isDismissDisabled={salvando}
+        >
+            <fetcher.Form
+                className="grid gap-4 sm:grid-cols-2"
+                method="post"
+                aria-busy={salvando}
+                onSubmit={handleSubmit((data) => {
+                    const formulario = new FormData();
+                    formulario.set("intent", "update");
+                    formulario.set("usuarioId", String(usuarioId));
+                    for (const [campo, valor] of Object.entries(data)) {
+                        if (typeof valor !== "boolean" || valor) {
+                            formulario.set(campo, String(valor));
                         }
-                        fetcher.submit(formulario, { method: "post" });
-                    })}
-                >
-                    <input name="intent" type="hidden" value="update" />
-                    <input name="usuarioId" type="hidden" value={usuarioId} />
-                    <div className="campo">
-                        <label htmlFor="editar-cpf">CPF</label>
-                        <input id="editar-cpf" {...register("cpf")} disabled={salvando} />
-                        {mensagemCampo("cpf") && <span>{mensagemCampo("cpf")}</span>}
-                    </div>
-                    <div className="campo">
-                        <label htmlFor="editar-nome">Nome</label>
-                        <input id="editar-nome" {...register("nome")} disabled={salvando} />
-                        {mensagemCampo("nome") && <span>{mensagemCampo("nome")}</span>}
-                    </div>
-                    <div className="campo">
-                        <label htmlFor="editar-sobrenome">Sobrenome</label>
-                        <input id="editar-sobrenome" {...register("sobrenome")} disabled={salvando} />
-                        {mensagemCampo("sobrenome") && <span>{mensagemCampo("sobrenome")}</span>}
-                    </div>
-                    <div className="campo">
-                        <label htmlFor="editar-email">E-mail</label>
-                        <input id="editar-email" type="email" {...register("email")} disabled={salvando} />
-                        {mensagemCampo("email") && <span>{mensagemCampo("email")}</span>}
-                    </div>
-                    <div className="campo">
-                        <label htmlFor="editar-telefone">Telefone</label>
-                        <input id="editar-telefone" type="tel" {...register("telefone")} disabled={salvando} />
-                        {mensagemCampo("telefone") && <span>{mensagemCampo("telefone")}</span>}
-                    </div>
-                    {usuario.papel === "COMPRADOR" ? (
-                        <>
-                            <div className="campo">
-                                <label htmlFor="editar-empreendimento">Empreendimento</label>
-                                <select
-                                    id="editar-empreendimento"
-                                    {...register("empreendimento")}
-                                    disabled={salvando || carregandoEmpreendimentos}
-                                    value={empreendimentoSelecionado ?? ""}
-                                    onChange={(evento) => {
-                                        setValue("empreendimento", evento.target.value, { shouldDirty: true });
-                                        setValue("unidade", "", { shouldDirty: true });
-                                    }}
-                                >
-                                    <option value="">Selecione um empreendimento</option>
-                                    {empreendimentoSelecionado && !empreendimentoAtual && (
-                                        <option value={empreendimentoSelecionado}>{empreendimentoSelecionado}</option>
-                                    )}
-                                    {empreendimentos.map((empreendimento) => (
-                                        <option key={empreendimento.id} value={empreendimento.nome}>{empreendimento.nome}</option>
-                                    ))}
-                                </select>
-                                {erroEmpreendimentos && <span role="alert">{erroEmpreendimentos}</span>}
-                                {mensagemCampo("empreendimento") && <span>{mensagemCampo("empreendimento")}</span>}
-                            </div>
-                            <div className="campo">
-                                <label htmlFor="editar-unidade">Unidade</label>
-                                <select
-                                    id="editar-unidade"
-                                    {...register("unidade")}
-                                    disabled={salvando || !empreendimentoAtual || carregandoUnidades}
-                                    value={unidadeSelecionada ?? ""}
-                                >
-                                    <option value="">{carregandoUnidades ? "Carregando unidades..." : "Selecione uma unidade"}</option>
-                                    {unidadeSelecionada && !unidadesDisponiveis.some((unidade) => unidade.nome === unidadeSelecionada) && (
-                                        <option value={unidadeSelecionada}>{unidadeSelecionada}</option>
-                                    )}
-                                    {unidadesDisponiveis.map((unidade) => (
-                                        <option key={unidade.id} value={unidade.nome}>{unidade.nome}</option>
-                                    ))}
-                                </select>
-                                {erroUnidadesAtual && <span role="alert">{erroUnidadesAtual}</span>}
-                                {mensagemCampo("unidade") && <span>{mensagemCampo("unidade")}</span>}
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            <div className="campo">
-                                <label htmlFor="editar-empreendimento">Empreendimento</label>
-                                <input id="editar-empreendimento" {...register("empreendimento")} disabled={salvando} />
-                                {mensagemCampo("empreendimento") && <span>{mensagemCampo("empreendimento")}</span>}
-                            </div>
-                            <div className="campo">
-                                <label htmlFor="editar-unidade">Unidade</label>
-                                <input id="editar-unidade" {...register("unidade")} disabled={salvando} />
-                                {mensagemCampo("unidade") && <span>{mensagemCampo("unidade")}</span>}
-                            </div>
-                        </>
-                    )}
-                    <div className="campo">
-                        <label htmlFor="editar-canal">Canal preferido</label>
-                        <select id="editar-canal" {...register("canal_preferido")} disabled={salvando}>
-                            <option value="email">E-mail</option>
-                            <option value="whatsapp">WhatsApp</option>
-                        </select>
-                    </div>
-                    <div className="editar-usuario__opcoes">
-                        <label>
-                            <input type="checkbox" {...register("receber_atualizacoes")} disabled={salvando} />
-                            Receber atualizações
-                        </label>
-                        <label>
-                            <input type="checkbox" {...register("ativo")} disabled={salvando} />
-                            Usuário ativo
-                        </label>
-                    </div>
+                    }
+                    fetcher.submit(formulario, { method: "post" });
+                })}
+            >
+                <input name="intent" type="hidden" value="update" />
+                <input name="usuarioId" type="hidden" value={usuarioId} />
 
-                    {erroAction?.erro && (
-                        <div className="editar-usuario__erro" role="alert">
-                            {erroAction.erro}
-                        </div>
-                    )}
+                <Input
+                    id="editar-cpf"
+                    label="CPF"
+                    disabled={salvando}
+                    error={mensagemCampo("cpf")}
+                    {...register("cpf")}
+                />
+                <Input
+                    id="editar-nome"
+                    label="Nome"
+                    disabled={salvando}
+                    error={mensagemCampo("nome")}
+                    {...register("nome")}
+                />
+                <Input
+                    id="editar-sobrenome"
+                    label="Sobrenome"
+                    disabled={salvando}
+                    error={mensagemCampo("sobrenome")}
+                    {...register("sobrenome")}
+                />
+                <Input
+                    id="editar-email"
+                    label="E-mail"
+                    type="email"
+                    disabled={salvando}
+                    error={mensagemCampo("email")}
+                    {...register("email")}
+                />
+                <Input
+                    id="editar-telefone"
+                    label="Telefone"
+                    type="tel"
+                    disabled={salvando}
+                    error={mensagemCampo("telefone")}
+                    {...register("telefone")}
+                />
 
-                    <div className="editar-usuario__acoes">
-                        <button
-                            className="botao secundario"
-                            disabled={salvando}
-                            onClick={aoCancelar}
-                            type="button"
+                {usuario.papel === "COMPRADOR" ? (
+                    <>
+                        <Select
+                            id="editar-empreendimento"
+                            label="Empreendimento"
+                            {...register("empreendimento")}
+                            disabled={salvando || carregandoEmpreendimentos}
+                            value={empreendimentoSelecionado ?? ""}
+                            error={erroEmpreendimentos || mensagemCampo("empreendimento")}
+                            onChange={(evento) => {
+                                setValue("empreendimento", evento.target.value, { shouldDirty: true });
+                                setValue("unidade", "", { shouldDirty: true });
+                            }}
                         >
-                            Cancelar
-                        </button>
-                        <button className="botao primario" disabled={salvando} type="submit">
-                            {salvando ? "Salvando..." : "Salvar alterações"}
-                        </button>
-                    </div>
-                </fetcher.Form>
-            </section>
-        </div>
+                            <option value="">Selecione um empreendimento</option>
+                            {empreendimentoSelecionado && !empreendimentoAtual && (
+                                <option value={empreendimentoSelecionado}>{empreendimentoSelecionado}</option>
+                            )}
+                            {empreendimentos.map((empreendimento) => (
+                                <option key={empreendimento.id} value={empreendimento.nome}>
+                                    {empreendimento.nome}
+                                </option>
+                            ))}
+                        </Select>
+
+                        <Select
+                            id="editar-unidade"
+                            label="Unidade"
+                            {...register("unidade")}
+                            disabled={salvando || !empreendimentoAtual || carregandoUnidades}
+                            value={unidadeSelecionada ?? ""}
+                            error={erroUnidadesAtual || mensagemCampo("unidade")}
+                        >
+                            <option value="">
+                                {carregandoUnidades ? "Carregando unidades..." : "Selecione uma unidade"}
+                            </option>
+                            {unidadeSelecionada && !unidadesDisponiveis.some((unidade) => unidade.nome === unidadeSelecionada) && (
+                                <option value={unidadeSelecionada}>{unidadeSelecionada}</option>
+                            )}
+                            {unidadesDisponiveis.map((unidade) => (
+                                <option key={unidade.id} value={unidade.nome}>
+                                    {unidade.nome}
+                                </option>
+                            ))}
+                        </Select>
+                    </>
+                ) : (
+                    <>
+                        <Input
+                            id="editar-empreendimento"
+                            label="Empreendimento"
+                            disabled={salvando}
+                            error={mensagemCampo("empreendimento")}
+                            {...register("empreendimento")}
+                        />
+                        <Input
+                            id="editar-unidade"
+                            label="Unidade"
+                            disabled={salvando}
+                            error={mensagemCampo("unidade")}
+                            {...register("unidade")}
+                        />
+                    </>
+                )}
+
+                <Select
+                    id="editar-canal"
+                    label="Canal preferido"
+                    disabled={salvando}
+                    {...register("canal_preferido")}
+                >
+                    <option value="email">E-mail</option>
+                    <option value="whatsapp">WhatsApp</option>
+                </Select>
+
+                <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+                    <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-foreground">
+                        <input
+                            className="h-4 w-4 min-h-0 w-auto accent-brand"
+                            type="checkbox"
+                            {...register("receber_atualizacoes")}
+                            disabled={salvando}
+                        />
+                        Receber atualizações
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-foreground">
+                        <input
+                            className="h-4 w-4 min-h-0 w-auto accent-brand"
+                            type="checkbox"
+                            {...register("ativo")}
+                            disabled={salvando}
+                        />
+                        Usuário ativo
+                    </label>
+                </div>
+
+                {erroAction?.erro && (
+                    <FeedbackBanner
+                        variant="error"
+                        message={erroAction.erro}
+                        className="sm:col-span-2"
+                    />
+                )}
+
+                <div className="flex justify-end gap-2 border-t border-border-muted pt-3 sm:col-span-2">
+                    <Button variant="secondary" disabled={salvando} onClick={aoCancelar}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        isLoading={salvando}
+                        loadingText="Salvando..."
+                    >
+                        Salvar alterações
+                    </Button>
+                </div>
+            </fetcher.Form>
+        </Modal>
     );
 }

@@ -1,5 +1,7 @@
 import {
   createBrowserRouter,
+  Navigate,
+  redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type RouteObject,
@@ -22,6 +24,8 @@ import ProtocolList from "../modulos/evidencias/componentes/ProtocolEditor/Proto
 import { carregarProtocoloEditor } from "../features/evidencias/protocolos.loader";
 import { alterarProtocoloEditor } from "../features/evidencias/protocolos.action";
 import ListaEmpreendimentos from "../modulos/empreendimentos/componentes/ListaEmpreendimentos";
+import ProtocolEditorLegado from "../modulos/protocolos/componentes/ProtocolEditor";
+import EvidenceCapturePage from "../modulos/protocolos/componentes/EvidenceCapturePage";
 import Formulario from "../modulos/usuarios/componentes/Formulario";
 import ListaUsuarios from "../modulos/usuarios/componentes/ListaUsuarios";
 import EvidenceGallery from "../modulos/evidencias/componentes/EvidenceGallery";
@@ -41,6 +45,10 @@ import { carregarUsuarios } from "../features/usuarios/usuarios.loader";
 import { executarAcaoAdministrativa } from "../features/auth/logout.action";
 import { cadastrarUsuario } from "../features/usuarios/cadastro.action";
 import { autenticarUsuario } from "../features/auth/auth.action";
+import { alterarProtocolo } from "../features/protocolos/protocolos.action";
+import { carregarEditorProtocolos } from "../features/protocolos/protocolos.loader";
+import { adicionarEvidencia } from "../features/protocolos/evidencias.action";
+import { carregarChecklistEvidencias } from "../features/protocolos/evidencias.loader";
 import { alterarUsuario } from "../features/usuarios/usuarios.action";
 import { carregarContratosEmpreendimento } from "../features/contratos/contratos.loader";
 import { carregarMedicoesEmpreendimento } from "../features/evidencias/medicoes.loader";
@@ -249,29 +257,53 @@ export const rotas: RouteObject[] = [
           },
           {
             path: "empreendimentos/:empreendimentoId/evidencias",
+            loader: ({ params, request }: LoaderFunctionArgs) => {
+              const url = new URL(request.url);
+              const destino = params.empreendimentoId
+                ? `/admin/empreendimentos/${params.empreendimentoId}/documentos${url.search}${url.hash}`
+                : "/admin/obras";
+              return redirect(destino);
+            },
+          },
+          {
+            path: "empreendimentos/:empreendimentoId/progressos/:progressoId/evidencias",
+            loader: carregarChecklistEvidencias,
+            action: adicionarEvidencia,
             element: (
               <PaginaPainel
-                titulo="Galeria de evidências"
-                subtitulo="Consulte e filtre os registros visuais do avanço da obra."
+                titulo="Checklist de evidências"
+                subtitulo="Registre as evidências pendentes antes de concluir o marco."
               >
-                <EvidenceGallery />
+                <EvidenceCapturePage />
+              </PaginaPainel>
+            ),
+          },
+          {
+            path: "protocolos/:protocoloId?",
+            loader: carregarEditorProtocolos,
+            action: alterarProtocolo,
+            element: (
+              <PaginaPainel
+                titulo="Protocolos de evidências"
+                subtitulo="Padronize os registros exigidos para a conclusão dos marcos."
+              >
+                <ProtocolEditorLegado />
               </PaginaPainel>
             ),
           },
           {
             path: "contratos",
             element: (
-              <PaginaPainel titulo="Contratos" subtitulo="Consulte e administre os contratos." />
+              <Navigate
+                to="/admin/obras"
+                state={{ avisoContratos: true }}
+                replace
+              />
             ),
           },
           {
             path: "perfil",
-            element: (
-              <PaginaPainel
-                titulo="Perfil"
-                subtitulo="Consulte e atualize as informações da sua conta."
-              />
-            ),
+            element: <Navigate to="/admin" replace />,
           },
         ],
       },

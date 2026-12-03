@@ -88,22 +88,22 @@ describe('feed.adapter - Motor de Projeção Client-Side', () => {
     expect(feed[0].id).toBe(2);
     expect(feed[1].id).toBe(1);
 
-    // Verifica montagem da URL completa
+    // Verifica montagem da URL completa e uso direto do percentual da API
     expect(feed[0].imagemUrl).toContain('/uploads/empreendimentos/14/evidencias/foto2.jpg');
-    expect(feed[0].badge.texto).toMatch(/\+\d+(\.\d+)?% no Progresso Total/);
+    expect(feed[0].badge.texto).toBe('50% concluído');
   });
 
-  test('deve calcular delta percentual baseado no total de marcos da obra', () => {
-    // 4 marcos -> 100 / 4 = 25% por marco
+  test('não inventa fallback 52% nem interpolação por foto quando progressoGlobal está ausente', () => {
     const feed = projetarEvidenciasParaFeed(
       evidenciasMock,
       etapasMock,
       marcosMock,
-      progressoMock
+      null
     );
 
-    expect(feed[0].impactoProgresso.deltaPercentual).toBe(25);
-    expect(feed[0].badge.texto).toBe('+25% no Progresso Total');
+    expect(feed[0].impactoProgresso.progressoAcumuladoAteAqui).toBe(0);
+    expect(feed[0].impactoProgresso.deltaPercentual).toBe(0);
+    expect(feed[0].badge.texto).toBe('0% concluído');
   });
 
   test('deve resolver URLs relativas corretamente', () => {

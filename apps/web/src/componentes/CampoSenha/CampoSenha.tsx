@@ -5,7 +5,9 @@ import {
     type InputHTMLAttributes,
     type ReactNode
 } from "react";
-import "./CampoSenha.css";
+import { cn } from "../../utils/classes";
+import FormField from "../ui/FormField";
+import { getFieldControlClassName, resolveFieldDescribedBy } from "../ui/fieldUtils";
 
 type CampoSenhaProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
     label: ReactNode;
@@ -28,29 +30,25 @@ const CampoSenha = forwardRef<HTMLInputElement, CampoSenhaProps>(function CampoS
     const idGerado = useId();
     const [senhaVisivel, setSenhaVisivel] = useState(false);
     const inputId = id ?? `campo-senha-${idGerado}`;
-    const erroId = `${inputId}-erro`;
-    const descricaoIds = [ariaDescribedBy, mensagemErro ? erroId : undefined]
-        .filter(Boolean)
-        .join(" ") || undefined;
+    const erroTexto = mensagemErro ? String(mensagemErro) : undefined;
+    const descricaoIds = resolveFieldDescribedBy(inputId, undefined, erroTexto, ariaDescribedBy);
     const acao = senhaVisivel ? "Ocultar senha" : "Mostrar senha";
 
     return (
-        <div className="campo campo-senha">
-            <label htmlFor={inputId}>{label}</label>
-
-            <div className="campo-senha__controle">
+        <FormField htmlFor={inputId} label={label} error={erroTexto}>
+            <div className="relative min-w-0">
                 <input
                     {...inputProps}
                     ref={ref}
                     id={inputId}
-                    className={["campo-senha__input", className].filter(Boolean).join(" ")}
+                    className={cn(getFieldControlClassName("md"), "pr-11", className)}
                     type={senhaVisivel ? "text" : "password"}
                     disabled={disabled}
-                    aria-invalid={ariaInvalid ?? Boolean(mensagemErro)}
+                    aria-invalid={ariaInvalid ?? (Boolean(mensagemErro) || undefined)}
                     aria-describedby={descricaoIds}
                 />
                 <button
-                    className="campo-senha__alternar"
+                    className="absolute inset-y-1 right-1 inline-flex w-9 items-center justify-center rounded text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-[1.8]"
                     type="button"
                     onClick={() => setSenhaVisivel((visivel) => !visivel)}
                     disabled={disabled}
@@ -73,13 +71,7 @@ const CampoSenha = forwardRef<HTMLInputElement, CampoSenhaProps>(function CampoS
                     )}
                 </button>
             </div>
-
-            {mensagemErro && (
-                <span id={erroId} className="campo__erro" role="alert">
-                    {mensagemErro}
-                </span>
-            )}
-        </div>
+        </FormField>
     );
 });
 

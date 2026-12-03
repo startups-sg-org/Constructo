@@ -1,58 +1,58 @@
-import type { ReactNode, SVGProps } from "react";
+import type { ReactNode } from "react";
+import { useRouteLoaderData } from "react-router-dom";
+import { exigirAcessoAoPainel } from "../../features/auth/auth.loader";
 import UserMenu from "../UserMenu/UserMenu";
 
 type NavbarProps = {
     acoes?: ReactNode;
+    mobileMenuOpen?: boolean;
+    onOpenMobileMenu?: () => void;
 };
 
-const estilos = {
-    raiz: "navbar sticky top-0 z-10 flex w-full items-center justify-between border-b border-border-muted bg-surface px-4 py-3 text-foreground",
-    contexto: "navbar__acoes flex min-w-0 flex-1 items-center gap-2",
-    iconeEmpresa: "h-3.5 w-3.5 flex-none text-foreground-muted",
-    empresa: "truncate text-body-sm font-body-sm text-foreground max-[520px]:hidden",
-    acoes: "flex items-center gap-5",
-    notificacoes: "ds-icon-button h-8 w-8 text-foreground hover:bg-surface-hover",
-    iconeNotificacoes: "h-4 w-4",
-    divisor: "h-6 w-px flex-none bg-border-muted",
-} as const;
+const rotulosPapel: Record<string, string> = {
+    ADMIN: "Administrador",
+    GESTOR: "Gestor de Obras",
+    COMPRADOR: "Comprador",
+};
 
-export default function Navbar({ acoes }: NavbarProps) {
+export default function Navbar({
+    acoes,
+    mobileMenuOpen = false,
+    onOpenMobileMenu,
+}: NavbarProps) {
+    const usuario = useRouteLoaderData<typeof exigirAcessoAoPainel>("admin-autenticado");
+    const papelRotulo = usuario?.papel ? (rotulosPapel[usuario.papel] ?? usuario.papel) : null;
+
     return (
-        <header className={estilos.raiz}>
-            <div className={estilos.contexto} aria-label="Contexto e ações da aplicação">
-                <IconeEdificio className={estilos.iconeEmpresa} aria-hidden="true" />
-                <span className={estilos.empresa}>
-                    Construtora Alpha S.A.
-                </span>
+        <header className="navbar sticky top-0 z-10 flex w-full items-center justify-between gap-3 border-b border-border-muted bg-card px-4 py-2.5 text-foreground">
+            <div className="navbar__acoes flex min-w-0 flex-1 items-center gap-3" aria-label="Contexto e ações da aplicação">
+                {onOpenMobileMenu && (
+                    <button
+                        type="button"
+                        onClick={onOpenMobileMenu}
+                        aria-label="Abrir menu de navegação"
+                        aria-expanded={mobileMenuOpen}
+                        aria-controls="mobile-drawer-navegacao"
+                        className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border-control bg-subtle text-foreground transition-colors hover:bg-surface-hover hover:text-foreground-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:hidden"
+                    >
+                        <i className="bi bi-list text-[18px]" aria-hidden="true" />
+                    </button>
+                )}
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-display text-body-md font-semibold text-foreground-strong">
+                        Constructo Gestão
+                    </span>
+                    {papelRotulo && (
+                        <span className="hidden rounded border border-border-control bg-subtle px-2 py-0.5 font-label-sm text-label-sm font-medium text-foreground-muted sm:inline-flex">
+                            {papelRotulo}
+                        </span>
+                    )}
+                </div>
                 {acoes}
             </div>
-            <div className={estilos.acoes}>
-                <button
-                    className={estilos.notificacoes}
-                    type="button"
-                    aria-label="Notificações"
-                >
-                    <IconeSino className={estilos.iconeNotificacoes} aria-hidden="true" />
-                </button>
-                <span className={estilos.divisor} aria-hidden="true" />
+            <div className="flex items-center gap-3">
                 <UserMenu />
             </div>
         </header>
-    );
-}
-
-function IconeEdificio(props: SVGProps<SVGSVGElement>) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
-            <path d="M4 21V3h10v18m0-12h6v12M2 21h20M7 7h4m-4 4h4m-4 4h4" />
-        </svg>
-    );
-}
-
-function IconeSino(props: SVGProps<SVGSVGElement>) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
-            <path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 5h4" />
-        </svg>
     );
 }
