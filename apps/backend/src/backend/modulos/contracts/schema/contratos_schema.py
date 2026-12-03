@@ -32,6 +32,7 @@ class Contrato_FromRequest_Schema(BaseModel):
     contratado_id: uuid.UUID
     descricao: str = Field(min_length=2, max_length=2000)
     valor_total: Decimal = Field(gt=0)
+    bdi_padrao: Decimal = Field(default=Decimal("0.00"), ge=0, le=500)
     objeto: str = Field(min_length=2, max_length=2000)
     data_inicio: datetime | None = None
     data_fim: datetime | None = None
@@ -57,6 +58,7 @@ class Contrato_UpdateRequest_Schema(BaseModel):
     descricao: str | None = Field(default=None, min_length=2, max_length=2000)
     objeto: str | None = Field(default=None, min_length=2, max_length=2000)
     valor_total: Decimal | None = Field(default=None, gt=0)
+    bdi_padrao: Decimal | None = Field(default=None, ge=0, le=500)
     data_inicio: datetime | None = None
     data_fim: datetime | None = None
 
@@ -81,8 +83,9 @@ class Contrato_FromDB_Schema(BaseModel):
     descricao: str
     objeto: str
     valor_total: Decimal
+    bdi_padrao: Decimal
     data_inicio: datetime
-    data_fim: datetime
+    data_fim: datetime | None = None
     status: StatusContratoEnum
     iniciado_em: datetime
     criado_em: datetime
@@ -103,6 +106,7 @@ class ContratoResumo_FromDB_Schema(BaseModel):
     descricao: str
     objeto: str
     valor_total: Decimal
+    bdi_padrao: Decimal
     status: StatusContratoEnum
     iniciado_em: datetime
     finalizado_em: datetime | None

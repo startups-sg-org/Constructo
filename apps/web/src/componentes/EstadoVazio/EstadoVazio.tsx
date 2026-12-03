@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../../utils/classes";
 
 type EstadoVazioProps = {
     titulo: string;
@@ -13,14 +14,28 @@ export default function EstadoVazio({
     icone = <IconeEstrutura />,
     className,
 }: EstadoVazioProps) {
-    const classes = ["estado-vazio", className].filter(Boolean).join(" ");
-
     return (
-        <div className={classes}>
-            <span className="estado-vazio__icone" aria-hidden="true">{icone}</span>
-            <div>
-                <h3>{titulo}</h3>
-                {descricao && <p>{descricao}</p>}
+        <div
+            className={cn(
+                "estado-vazio grid place-items-center gap-3 rounded-xl border border-dashed border-border-control bg-subtle p-8 text-center",
+                className,
+            )}
+        >
+            <span
+                className="estado-vazio__icone grid h-11 w-11 place-items-center rounded-full bg-surface-selected text-brand [&>svg]:h-5 [&>svg]:w-5 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-[1.8]"
+                aria-hidden="true"
+            >
+                {icone}
+            </span>
+            <div className="grid max-w-md gap-1">
+                <h3 className="m-0 font-display text-[16px] font-semibold text-foreground-strong">
+                    {titulo}
+                </h3>
+                {descricao && (
+                    <p className="m-0 text-[13px] leading-5 text-foreground-muted">
+                        {descricao}
+                    </p>
+                )}
             </div>
         </div>
     );

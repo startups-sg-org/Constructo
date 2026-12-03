@@ -11,7 +11,10 @@ export default function MedicoesEmpreendimento() {
     const { empreendimento, taxonomia, protocolos, erroProtocolos, erroTaxonomia } = useLoaderData<typeof carregarMedicoesEmpreendimento>();
     const etapas = taxonomia?.etapas;
     const marcos = useMemo(() => listarMarcos(etapas ?? []), [etapas]);
-    const [marcoSelecionado, setMarcoSelecionado] = useState(marcos[0]?.id ?? 0);
+    const [marcoSelecionadoId, setMarcoSelecionadoId] = useState<number | null>(null);
+    const marcoSelecionado = marcos.some((marco) => marco.id === marcoSelecionadoId)
+        ? (marcoSelecionadoId as number)
+        : (marcos[0]?.id ?? 0);
     const contextoPorMarco = new Map(marcos.map((marco) => [marco.id, marco]));
     const destinoNovo = marcoSelecionado
         ? `/admin/empreendimentos/${empreendimento.id}/taxonomia/marcos/${marcoSelecionado}/protocolos/novo`
@@ -38,7 +41,7 @@ export default function MedicoesEmpreendimento() {
                             className="ds-focus-ring min-h-10 min-w-56 rounded-md border border-border-control bg-surface-muted px-3 py-2 text-[13px] text-foreground-strong"
                             id="marco-nova-medicao"
                             value={marcoSelecionado}
-                            onChange={(evento) => setMarcoSelecionado(Number(evento.target.value))}
+                            onChange={(evento) => setMarcoSelecionadoId(Number(evento.target.value))}
                             disabled={marcos.length === 0}
                         >
                             {marcos.length === 0 && <option value={0}>Nenhum marco disponível</option>}

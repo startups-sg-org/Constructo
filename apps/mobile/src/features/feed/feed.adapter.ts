@@ -104,19 +104,15 @@ export function projetarEvidenciasParaFeed(
   const mapaMarcos = new Map<number, Marco>();
   marcos.forEach((marco) => mapaMarcos.set(marco.id, marco));
 
-  // 2. Determina o peso de cada marco no projeto total
-  const totalMarcos = Math.max(marcos.length, 1);
-  const deltaBase = Number((100 / totalMarcos).toFixed(1));
-  const progressoAtual = progressoGlobal?.percentual ?? 52;
+  // 2. Utiliza exclusivamente o percentual consolidado vindo do backend (sem fallback sintético)
+  const progressoConsolidado = progressoGlobal?.percentual ?? 0;
 
-  // 3. Ordena as evidências cronologicamente da mais antiga para a mais recente para calcular o acumulado
+  // 3. Ordena as evidências cronologicamente da mais antiga para a mais recente
   const ordenadasCronologicamente = [...evidencias].sort((a, b) => {
     return new Date(a.capturado_em).getTime() - new Date(b.capturado_em).getTime();
   });
 
-  const total = ordenadasCronologicamente.length;
-
-  const cardsProjetados: PostagemFeedSocial[] = ordenadasCronologicamente.map((evidencia, index) => {
+  const cardsProjetados: PostagemFeedSocial[] = ordenadasCronologicamente.map((evidencia) => {
     const marco = mapaMarcos.get(evidencia.marco_id);
     const etapa = marco ? mapaEtapas.get(marco.etapa_id) : etapas[0];
 
@@ -129,15 +125,9 @@ export function projetarEvidenciasParaFeed(
       marco?.descricao_cliente ||
       (nomeMarco ? `${nomeEtapa}: ${nomeMarco}` : `Registro fotográfico da etapa ${nomeEtapa}.`);
 
-    // Cálculo da evolução de progresso acumulado ao longo da timeline
-    const proporcao = (index + 1) / total;
-    const progressoAcumulado = Math.max(
-      deltaBase,
-      Math.min(progressoAtual, Math.round(progressoAtual * proporcao))
-    );
-    const progressoAnterior = Math.max(0, Number((progressoAcumulado - deltaBase).toFixed(1)));
-
-    const deltaPercentual = deltaBase;
+    const progressoAcumulado = progressoConsolidado;
+    const progressoAnterior = progressoConsolidado;
+    const deltaPercentual = 0;
     const dataCaptura = new Date(evidencia.capturado_em).getTime();
 
     // Autor real vindo do backend ou fallback de engenharia
@@ -186,7 +176,7 @@ export function projetarEvidenciasParaFeed(
         progressoAcumuladoAteAqui: progressoAcumulado,
       },
       badge: {
-        texto: `+${deltaPercentual}% no Progresso Total`,
+        texto: `${progressoConsolidado}% concluído`,
         variante: 'destaque',
       },
     };

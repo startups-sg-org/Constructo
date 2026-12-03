@@ -1,5 +1,5 @@
 import type { EstadoProtocolo } from "../../features/protocolos/protocolos.service";
-import "./ProtocolStatusIndicator.css";
+import { cn } from "../../utils/classes";
 
 type ProtocolStatusIndicatorProps = {
     estado: EstadoProtocolo;
@@ -15,6 +15,12 @@ const rotulos: Record<EstadoProtocolo, string> = {
     COMPLETO: "Completo",
 };
 
+const estilosEstado: Record<EstadoProtocolo, string> = {
+    SEM_PROTOCOLO: "border-border-control bg-subtle text-foreground-muted",
+    INCOMPLETO: "border-warning-border bg-warning-bg text-warning",
+    COMPLETO: "border-success-border bg-success-bg text-success",
+};
+
 export default function ProtocolStatusIndicator({
     estado,
     quantidadeRegistrada,
@@ -24,19 +30,28 @@ export default function ProtocolStatusIndicator({
 }: ProtocolStatusIndicatorProps) {
     return (
         <div
-            className={`protocol-status protocol-status--${estado.toLowerCase()}`}
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-border-card bg-card px-4 py-3"
             data-estado={estado}
         >
-            <span className="protocol-status__badge">{rotulos[estado]}</span>
+            <span
+                className={cn(
+                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold",
+                    estilosEstado[estado],
+                )}
+            >
+                {rotulos[estado]}
+            </span>
             {estado !== "SEM_PROTOCOLO" && (
-                <span className="protocol-status__quantidade">
+                <span className="font-mono text-[13px] text-foreground-strong">
                     {quantidadeRegistrada} / {quantidadeMinima} evidências
                 </span>
             )}
             {!compacto && pendencias.length > 0 && (
-                <details className="protocol-status__pendencias">
-                    <summary>{pendencias.length} pendência(s)</summary>
-                    <ul>
+                <details className="w-full border-t border-border-muted pt-2 text-[13px] text-foreground-muted">
+                    <summary className="cursor-pointer font-medium text-foreground-strong">
+                        {pendencias.length} pendência(s)
+                    </summary>
+                    <ul className="mt-2 grid list-disc gap-1 pl-5">
                         {pendencias.map((pendencia) => <li key={pendencia}>{pendencia}</li>)}
                     </ul>
                 </details>

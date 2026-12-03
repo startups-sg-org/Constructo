@@ -1,6 +1,7 @@
 """Contratos iniciais da camada de domínio, ainda sem rotas públicas."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -564,6 +565,10 @@ class ProgressoMacroetapaLer(BaseModel):
     em_andamento: int
     nao_iniciados: int
     percentual: int
+    percentual_fisico: Decimal = Decimal("0.00")
+    percentual_financeiro: Decimal = Decimal("0.00")
+    valor_contratado: Decimal = Decimal("0.00")
+    valor_medido: Decimal = Decimal("0.00")
     status: ProgressStatus
 
 
@@ -574,6 +579,10 @@ class ProgressoEmpreendimentoLer(BaseModel):
     em_andamento: int
     nao_iniciados: int
     percentual: int
+    percentual_fisico: Decimal = Decimal("0.00")
+    percentual_financeiro: Decimal = Decimal("0.00")
+    valor_contratado: Decimal = Decimal("0.00")
+    valor_medido: Decimal = Decimal("0.00")
     status: ProgressStatus
     macroetapas: list[ProgressoMacroetapaLer]
 

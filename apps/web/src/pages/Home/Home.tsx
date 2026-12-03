@@ -3,11 +3,10 @@ import CTASection from "./components/CTASection";
 import FeaturesSection from "./components/FeaturesSection";
 import HeroSection from "./components/HeroSection";
 import HowItWorksSection from "./components/HowItWorksSection";
-import "./Home.css";
 
 export default function HomePage() {
     return (
-        <main className="pagina-inicial min-w-0 bg-[#fafcfa] text-[#153b36]">
+        <main className="min-w-0 bg-[#fafcfa] text-foreground-strong">
             <HeroSection />
             <FeaturesSection />
             <HowItWorksSection />

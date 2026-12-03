@@ -4,7 +4,7 @@ import type { ItemProtocolo } from "../../../../features/evidencias/evidencias.s
 import type { ResultadoAcaoProtocolo } from "../../../../features/evidencias/protocolos.action";
 
 type ProtocolItemProps = { item: ItemProtocolo; indice: number; onChange: (item: ItemProtocolo) => void };
-const controle = "ds-dark-field bg-surface! text-[13px]!";
+const controle = "min-h-9 w-full rounded-md border border-border-control bg-card px-3 py-1.5 text-[13px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 /** Edita, ordena e remove um item persistido do checklist. */
 export function ProtocolItem({ item, indice, onChange }: ProtocolItemProps) {
@@ -33,7 +33,7 @@ export function ProtocolItem({ item, indice, onChange }: ProtocolItemProps) {
                         <input className={controle} name="ordem" type="number" min="0" step="1" value={item.ordem} onChange={(event) => atualizar("ordem", Number(event.target.value))} required aria-invalid={Boolean(erro?.campos?.ordem)} />
                     </label>
                     <label className="flex min-h-10 items-center gap-2 text-[12px] font-medium text-foreground">
-                        <input className="h-4! min-h-0! w-4! accent-action-primary" name="obrigatorio" type="checkbox" value="true" checked={item.obrigatorio} onChange={(event) => atualizar("obrigatorio", event.target.checked)} /> Obrigatório
+                        <input className="h-4 w-4 min-h-0 accent-action-primary" name="obrigatorio" type="checkbox" value="true" checked={item.obrigatorio} onChange={(event) => atualizar("obrigatorio", event.target.checked)} /> Obrigatório
                     </label>
                 </div>
                 {erro?.erro && <p className="text-[12px] text-error" role="alert">{erro.erro}</p>}

@@ -3,6 +3,7 @@
 Concorrência e execução Alembic em PostgreSQL precisam de verificação própria.
 """
 
+from decimal import Decimal
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -807,6 +808,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                     "em_andamento": 1,
                     "nao_iniciados": 4,
                     "percentual": 17,
+                    "percentual_fisico": Decimal("16.67"),
+                    "percentual_financeiro": Decimal("0.00"),
+                    "valor_contratado": Decimal("0.00"),
+                    "valor_medido": Decimal("0.00"),
                     "status": EstadoMarco.EM_ANDAMENTO,
                     "macroetapas": [
                         {
@@ -818,6 +823,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                             "em_andamento": 1,
                             "nao_iniciados": 2,
                             "percentual": 25,
+                            "percentual_fisico": Decimal("25.00"),
+                            "percentual_financeiro": Decimal("0.00"),
+                            "valor_contratado": Decimal("0.00"),
+                            "valor_medido": Decimal("0.00"),
                             "status": EstadoMarco.EM_ANDAMENTO,
                         },
                         {
@@ -829,6 +838,10 @@ def test_resumo_progresso_agrega_macroetapas_e_subetapas():
                             "em_andamento": 0,
                             "nao_iniciados": 2,
                             "percentual": 0,
+                            "percentual_fisico": Decimal("0.00"),
+                            "percentual_financeiro": Decimal("0.00"),
+                            "valor_contratado": Decimal("0.00"),
+                            "valor_medido": Decimal("0.00"),
                             "status": EstadoMarco.NAO_INICIADO,
                         },
                     ],

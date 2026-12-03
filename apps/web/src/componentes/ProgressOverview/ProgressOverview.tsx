@@ -4,7 +4,7 @@ import {
     obterProgressoLocal,
     type ProgressoLocal,
 } from "../../features/empreendimentos/empreendimentos.service";
-import "./ProgressOverview.css";
+import { Button, FeedbackBanner } from "../ui";
 
 export const PROGRESS_UPDATED_EVENT = "constructo:progress-updated";
 
@@ -44,53 +44,89 @@ export default function ProgressOverview({ localId }: ProgressOverviewProps) {
     }, [carregar]);
 
     if (carregando && !dados) {
-        return <section className="progress-overview" aria-busy="true"><p role="status">Carregando progresso...</p></section>;
+        return (
+            <section className="grid gap-3 rounded-lg border border-border-card bg-card p-4" aria-busy="true">
+                <p className="m-0 text-body-sm text-foreground-muted" role="status">
+                    Carregando progresso...
+                </p>
+            </section>
+        );
     }
 
     if (erro) {
         return (
-            <section className="progress-overview progress-overview--erro">
-                <p role="alert">{erro}</p>
-                <button className="botao secundario" type="button" onClick={() => void carregar()}>
-                    Tentar novamente
-                </button>
-            </section>
+            <FeedbackBanner
+                variant="error"
+                message={erro}
+                action={
+                    <Button variant="secondary" size="sm" onClick={() => void carregar()}>
+                        Tentar novamente
+                    </Button>
+                }
+            />
         );
     }
 
     if (!dados) return null;
 
     return (
-        <section className="progress-overview" aria-labelledby={`progresso-local-${localId}`}>
-            <header className="progress-overview__cabecalho">
-                <div>
+        <section
+            className="grid gap-4 rounded-lg border border-border-card bg-card p-4"
+            aria-labelledby={`progresso-local-${localId}`}
+        >
+            <header className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
                     <span className="subtitulo">Progresso geral</span>
-                    <h4 id={`progresso-local-${localId}`}>{dados.local.nome}</h4>
+                    <h4 className="m-0 truncate font-display text-headline-sm font-semibold text-foreground-strong" id={`progresso-local-${localId}`}>
+                        {dados.local.nome}
+                    </h4>
                 </div>
-                <strong>{dados.progresso}%</strong>
+                <strong className="font-display text-[22px] font-bold text-brand">
+                    {dados.progresso}%
+                </strong>
             </header>
             <progress
+                className="h-2.5 w-full overflow-hidden rounded-full accent-brand"
                 aria-label={`Progresso geral de ${dados.local.nome}`}
                 max={100}
                 value={dados.progresso}
             />
-            <dl className="progress-overview__contadores">
-                <div><dt>Total</dt><dd>{dados.total_marcos}</dd></div>
-                <div><dt>Concluídos</dt><dd>{dados.concluidos}</dd></div>
-                <div><dt>Em andamento</dt><dd>{dados.em_andamento}</dd></div>
-                <div><dt>Não iniciados</dt><dd>{dados.nao_iniciados}</dd></div>
+            <dl className="m-0 grid grid-cols-2 gap-2">
+                <div className="rounded-md bg-subtle px-3 py-2">
+                    <dt className="text-[11px] font-medium text-foreground-muted">Total</dt>
+                    <dd className="m-0 text-[16px] font-semibold text-foreground-strong">{dados.total_marcos}</dd>
+                </div>
+                <div className="rounded-md bg-subtle px-3 py-2">
+                    <dt className="text-[11px] font-medium text-foreground-muted">Concluídos</dt>
+                    <dd className="m-0 text-[16px] font-semibold text-success">{dados.concluidos}</dd>
+                </div>
+                <div className="rounded-md bg-subtle px-3 py-2">
+                    <dt className="text-[11px] font-medium text-foreground-muted">Em andamento</dt>
+                    <dd className="m-0 text-[16px] font-semibold text-info">{dados.em_andamento}</dd>
+                </div>
+                <div className="rounded-md bg-subtle px-3 py-2">
+                    <dt className="text-[11px] font-medium text-foreground-muted">Não iniciados</dt>
+                    <dd className="m-0 text-[16px] font-semibold text-foreground-muted">{dados.nao_iniciados}</dd>
+                </div>
             </dl>
             {dados.total_marcos === 0 ? (
-                <p className="progress-overview__vazio">Ainda não há marcos aplicáveis a este local.</p>
+                <p className="m-0 rounded-md border border-dashed border-border-muted px-3 py-2 text-[12px] text-foreground-muted">
+                    Ainda não há marcos aplicáveis a este local.
+                </p>
             ) : dados.progresso_por_etapa.length > 0 && (
-                <div className="progress-overview__etapas">
-                    <h5>Etapas</h5>
-                    <ul>
+                <div className="grid gap-2 border-t border-border-muted pt-3">
+                    <h5 className="m-0 text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">
+                        Etapas
+                    </h5>
+                    <ul className="m-0 grid list-none gap-2 p-0">
                         {dados.progresso_por_etapa.map((etapa) => (
-                            <li key={etapa.etapa_id}>
-                                <span>{etapa.nome}</span>
-                                <strong>{etapa.percentual}%</strong>
+                            <li key={etapa.etapa_id} className="grid gap-1">
+                                <div className="flex items-center justify-between gap-2 text-[12px]">
+                                    <span className="truncate text-foreground">{etapa.nome}</span>
+                                    <strong className="font-semibold text-foreground-strong">{etapa.percentual}%</strong>
+                                </div>
                                 <progress
+                                    className="h-2 w-full overflow-hidden rounded-full accent-brand"
                                     aria-label={`Progresso da etapa ${etapa.nome}`}
                                     max={100}
                                     value={etapa.percentual}
@@ -100,14 +136,16 @@ export default function ProgressOverview({ localId }: ProgressOverviewProps) {
                     </ul>
                 </div>
             )}
-            <button
-                className="progress-overview__atualizar"
-                type="button"
-                disabled={carregando}
+            <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                isLoading={carregando}
+                loadingText="Atualizando..."
                 onClick={() => void carregar()}
             >
-                {carregando ? "Atualizando..." : "Atualizar progresso"}
-            </button>
+                Atualizar progresso
+            </Button>
         </section>
     );
 }

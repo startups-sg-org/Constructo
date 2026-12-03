@@ -6,7 +6,7 @@ import type { ResultadoAcaoProtocolo } from "../../../../features/evidencias/pro
 import { ProtocolItem } from "./ProtocolItem";
 
 type ProtocolItemListProps = { protocoloId?: number; itens: ItemProtocolo[]; onChange: (itens: ItemProtocolo[]) => void };
-const controle = "ds-dark-field bg-surface! text-[13px]!";
+const controle = "min-h-9 w-full rounded-md border border-border-control bg-card px-3 py-1.5 text-[13px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 /** Lista os itens e fornece o formulário de inclusão na próxima ordem disponível. */
 export function ProtocolItemList({ protocoloId, itens, onChange }: ProtocolItemListProps) {
@@ -42,7 +42,7 @@ export function ProtocolItemList({ protocoloId, itens, onChange }: ProtocolItemL
                             <label className="grid gap-1 text-[12px] font-medium text-foreground">Orientação
                                 <input className={controle} name="descricao" value={novoItem.descricao} onChange={(event) => setNovoItem({ ...novoItem, descricao: event.target.value })} />
                             </label>
-                            <label className="flex min-h-9 items-center gap-2 text-[12px] font-medium text-foreground"><input className="h-4! min-h-0! w-4! accent-action-primary" name="obrigatorio" type="checkbox" value="true" checked={novoItem.obrigatorio} onChange={(event) => setNovoItem({ ...novoItem, obrigatorio: event.target.checked })} /> Obrigatório</label>
+                            <label className="flex min-h-9 items-center gap-2 text-[12px] font-medium text-foreground"><input className="h-4 w-4 min-h-0 accent-action-primary" name="obrigatorio" type="checkbox" value="true" checked={novoItem.obrigatorio} onChange={(event) => setNovoItem({ ...novoItem, obrigatorio: event.target.checked })} /> Obrigatório</label>
                             {erro?.erro && <p className="text-[12px] text-error" role="alert">{erro.erro}</p>}
                             <div className="flex justify-end gap-2">
                                 <button className="min-h-9 rounded-md border border-border-control px-3 text-[12px] text-foreground" type="button" onClick={() => setAdicionando(false)}>Cancelar</button>

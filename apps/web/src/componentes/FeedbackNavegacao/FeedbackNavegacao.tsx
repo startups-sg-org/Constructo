@@ -1,5 +1,4 @@
 import { Outlet, useFetchers, useNavigation } from "react-router-dom";
-import "./FeedbackNavegacao.css";
 
 export default function FeedbackNavegacao() {
     const navigation = useNavigation();
@@ -32,14 +31,14 @@ export default function FeedbackNavegacao() {
 function IndicadorCarregamento({ mensagem }: { mensagem: string }) {
     return (
         <div
-            className="feedback-navegacao"
+            className="pointer-events-none fixed inset-x-0 top-0 z-50"
             role="status"
             aria-live="polite"
             aria-atomic="true"
         >
-            <span className="feedback-navegacao__barra" aria-hidden="true" />
-            <span className="feedback-navegacao__aviso">
-                <span className="feedback-navegacao__spinner" aria-hidden="true" />
+            <span className="block h-1 w-full animate-pulse bg-brand" aria-hidden="true" />
+            <span className="fixed bottom-4 right-4 inline-flex items-center gap-2 rounded-lg border border-border-card bg-card px-3.5 py-2 text-[13px] font-medium text-foreground-strong shadow-lg">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand/30 border-t-brand" aria-hidden="true" />
                 <span>{mensagem}</span>
             </span>
         </div>

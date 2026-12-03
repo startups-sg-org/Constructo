@@ -4,13 +4,14 @@ Quem chama confirma ou desfaz a transação. No FastAPI, get_db já faz isso.
 """
 
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from backend.modulos.usuarios.modelos import Usuario
 from backend.modulos.evidencias.modulos import ItemProtocolo, ProtocoloEvidencia
+from backend.modulos.usuarios.modelos import Usuario
 
 from .esquemas import (
     EmpreendimentoAtualizar,
@@ -1335,6 +1336,8 @@ async def resumir_progresso_empreendimento(
     for marco_id, etapa_id in marcos:
         marcos_por_etapa.setdefault(etapa_id, []).append(marco_id)
 
+    financeiro_por_etapa = await _resumir_financeiro_por_etapa(session, empreendimento_id)
+
     macroetapas = []
     for etapa in (item for item in etapas if item.parent_id is None):
         etapas_incluidas = _listar_etapa_e_descendentes(etapa.id, filhos_por_etapa)
@@ -1344,18 +1347,152 @@ async def resumir_progresso_empreendimento(
             for marco_id in marcos_por_etapa.get(etapa_id, [])
         ]
         resumo = _resumir_combinacoes(unidades, marcos_incluidos, progressos)
+        valor_contratado_etapa = sum(
+            (financeiro_por_etapa[0].get(e_id, Decimal("0.00")) for e_id in etapas_incluidas),
+            Decimal("0.00"),
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        valor_medido_etapa = sum(
+            (financeiro_por_etapa[1].get(e_id, Decimal("0.00")) for e_id in etapas_incluidas),
+            Decimal("0.00"),
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         macroetapas.append({
             "etapa_id": etapa.id,
             "nome": etapa.nome,
             "ordem": etapa.ordem,
             **resumo,
+            "valor_contratado": valor_contratado_etapa,
+            "valor_medido": valor_medido_etapa,
+            "percentual_financeiro": calcular_percentual_ponderado(
+                valor_medido_etapa, valor_contratado_etapa
+            ),
         })
+
+    resumo_financeiro = await _resumir_financeiro_empreendimento(session, empreendimento_id)
 
     return {
         "empreendimento_id": empreendimento_id,
         **_resumir_combinacoes(unidades, ids_marcos, progressos),
+        **resumo_financeiro,
         "macroetapas": macroetapas,
     }
+
+
+def calcular_percentual_ponderado(numerador: Decimal, denominador: Decimal) -> Decimal:
+    """Calcula percentual com ROUND_HALF_UP em 2 casas decimais e guarda contra divisão por zero."""
+    if denominador <= Decimal(0):
+        return Decimal("0.00")
+    return (numerador * Decimal(100) / denominador).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+async def _resumir_financeiro_empreendimento(
+    session: AsyncSession, empreendimento_id: int
+) -> dict[str, Decimal]:
+    from backend.modulos.contracts.models import BoletimMedicao, Contrato
+    from backend.modulos.contracts.schema.medicoes_schema import StatusBoletimEnum
+
+    centavos = Decimal("0.01")
+    valor_contratado = Decimal(
+        await session.scalar(
+            select(func.coalesce(func.sum(Contrato.valor_total), Decimal("0.00"))).where(
+                Contrato.empreendimento_id == empreendimento_id,
+                Contrato.status.in_(("ativo", "finalizado")),
+            )
+        )
+        or 0
+    ).quantize(centavos, rounding=ROUND_HALF_UP)
+
+    valor_medido = Decimal(
+        await session.scalar(
+            select(func.coalesce(func.sum(BoletimMedicao.valor_bruto), Decimal("0.00")))
+            .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
+            .where(
+                Contrato.empreendimento_id == empreendimento_id,
+                Contrato.status.in_(("ativo", "finalizado")),
+                BoletimMedicao.status.in_(
+                    (
+                        StatusBoletimEnum.APROVADO.value,
+                        StatusBoletimEnum.FATURADO.value,
+                        StatusBoletimEnum.ESTORNADO.value,
+                    )
+                ),
+            )
+        )
+        or 0
+    ).quantize(centavos, rounding=ROUND_HALF_UP)
+
+    return {
+        "valor_contratado": valor_contratado,
+        "valor_medido": valor_medido,
+        "percentual_financeiro": calcular_percentual_ponderado(valor_medido, valor_contratado),
+    }
+
+
+async def _resumir_financeiro_por_etapa(
+    session: AsyncSession, empreendimento_id: int
+) -> tuple[dict[int, Decimal], dict[int, Decimal]]:
+    from backend.modulos.contracts.models import (
+        BoletimMedicao,
+        Contrato,
+        ItemBoletimMedicao,
+        ItemContratual,
+    )
+    from backend.modulos.contracts.schema.medicoes_schema import StatusBoletimEnum
+
+    contratado_linhas = (
+        await session.execute(
+            select(
+                ItemContratual.etapa_id,
+                func.coalesce(func.sum(ItemContratual.valor_total), Decimal("0.00")),
+            )
+            .join(Contrato, ItemContratual.contrato_id == Contrato.id)
+            .where(
+                Contrato.empreendimento_id == empreendimento_id,
+                Contrato.status.in_(("ativo", "finalizado")),
+                ItemContratual.ativo.is_(True),
+                ItemContratual.etapa_id.is_not(None),
+            )
+            .group_by(ItemContratual.etapa_id)
+        )
+    ).all()
+    contratado_por_etapa = {
+        int(etapa_id): Decimal(total or 0)
+        for etapa_id, total in contratado_linhas
+        if etapa_id is not None
+    }
+
+    medido_linhas = (
+        await session.execute(
+            select(
+                ItemContratual.etapa_id,
+                func.coalesce(func.sum(ItemBoletimMedicao.valor_bruto_item), Decimal("0.00")),
+            )
+            .join(ItemContratual, ItemBoletimMedicao.item_contratual_id == ItemContratual.id)
+            .join(BoletimMedicao, ItemBoletimMedicao.boletim_id == BoletimMedicao.id)
+            .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
+            .where(
+                Contrato.empreendimento_id == empreendimento_id,
+                Contrato.status.in_(("ativo", "finalizado")),
+                ItemContratual.etapa_id.is_not(None),
+                BoletimMedicao.status.in_(
+                    (
+                        StatusBoletimEnum.APROVADO.value,
+                        StatusBoletimEnum.FATURADO.value,
+                        StatusBoletimEnum.ESTORNADO.value,
+                    )
+                ),
+            )
+            .group_by(ItemContratual.etapa_id)
+        )
+    ).all()
+    medido_por_etapa = {
+        int(etapa_id): Decimal(total or 0)
+        for etapa_id, total in medido_linhas
+        if etapa_id is not None
+    }
+
+    return contratado_por_etapa, medido_por_etapa
 
 
 def _listar_etapa_e_descendentes(
@@ -1382,6 +1519,7 @@ def _resumir_combinacoes(
     em_andamento = estados.count(EstadoMarco.EM_ANDAMENTO)
     nao_iniciados = total - concluidos - em_andamento
     percentual = round(100 * concluidos / total) if total else 0
+    percentual_fisico = calcular_percentual_ponderado(Decimal(concluidos), Decimal(total))
 
     if total and concluidos == total:
         status = EstadoMarco.CONCLUIDO
@@ -1396,6 +1534,8 @@ def _resumir_combinacoes(
         "em_andamento": em_andamento,
         "nao_iniciados": nao_iniciados,
         "percentual": percentual,
+        "percentual_fisico": percentual_fisico,
+        "percentual_financeiro": Decimal("0.00"),
         "status": status,
     }
 
@@ -1404,5 +1544,7 @@ def _montar_resumo_progresso(*, empreendimento_id: int) -> dict:
     return {
         "empreendimento_id": empreendimento_id,
         **_resumir_combinacoes([], [], {}),
+        "valor_contratado": Decimal("0.00"),
+        "valor_medido": Decimal("0.00"),
         "macroetapas": [],
     }

@@ -6,7 +6,7 @@ import type {
     ProtocoloEvidencia as ProtocoloLegado,
     StatusProtocolo,
 } from "../../features/protocolos/protocolos.service";
-import "./EvidenceChecklist.css";
+import { cn } from "../../utils/classes";
 
 type EvidenceChecklistProps = {
     protocolo?: ProtocoloEvidencia;
@@ -43,41 +43,82 @@ export default function EvidenceChecklist({
         : 100;
 
     return (
-        <section className="evidence-checklist" aria-labelledby={`protocolo-${protocoloId}`}>
-            <header className="evidence-checklist__cabecalho">
-                <div>
-                    <p className="evidence-checklist__etiqueta">Protocolo de evidências</p>
-                    <h2 id={`protocolo-${protocoloId}`}>{protocoloAtual?.nome ?? "Checklist"}</h2>
+        <section
+            className="ds-panel grid gap-4 p-5"
+            aria-labelledby={`protocolo-${protocoloId}`}
+        >
+            <header className="flex items-start justify-between gap-3">
+                <div className="grid gap-1">
+                    <p className="subtitulo m-0">Protocolo de evidências</p>
+                    <h2
+                        id={`protocolo-${protocoloId}`}
+                        className="m-0 font-display text-headline-sm font-semibold text-foreground-strong"
+                    >
+                        {protocoloAtual?.nome ?? "Checklist"}
+                    </h2>
                 </div>
-                <strong className="evidence-checklist__quantidade">
+                <strong className="rounded-md border border-border-control bg-subtle px-2.5 py-1 font-mono text-[13px] font-semibold text-foreground-strong">
                     {evidenciasRegistradas} / {status.quantidade_minima}
                 </strong>
             </header>
-            <div className="evidence-checklist__progresso" aria-label={`${percentual}% do mínimo registrado`}>
-                <div className="evidence-checklist__barra"><span style={{ width: `${percentual}%` }} /></div>
-                <span>{percentual}% do mínimo registrado</span>
+            <div className="grid gap-1.5" aria-label={`${percentual}% do mínimo registrado`}>
+                <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
+                    <span
+                        className="block h-full rounded-full bg-brand transition-[width] duration-300"
+                        style={{ width: `${percentual}%` }}
+                    />
+                </div>
+                <span className="text-[12px] text-foreground-muted">
+                    {percentual}% do mínimo registrado
+                </span>
             </div>
-            <ul className="evidence-checklist__itens">
+            <ul className="m-0 grid list-none gap-2 p-0">
                 {itens.map((item) => {
                     const pendente = pendentes.has(item.id);
                     const selecionado = itemSelecionado === item.id;
                     const conteudo = (
                         <>
-                            <span className="evidence-checklist__icone" aria-hidden="true">
+                            <span
+                                className={cn(
+                                    "grid h-5 w-5 shrink-0 place-items-center rounded border text-[12px] font-bold",
+                                    pendente
+                                        ? "border-border-control bg-card text-foreground-muted"
+                                        : "border-success-border bg-success-bg text-success",
+                                )}
+                                aria-hidden="true"
+                            >
                                 {pendente ? "□" : "✓"}
                             </span>
-                            <span className="evidence-checklist__nome">{item.nome}</span>
-                            {item.obrigatorio && <span className="evidence-checklist__obrigatorio">Obrigatório</span>}
+                            <span className="min-w-0 flex-1 text-[13px] font-medium text-foreground-strong">
+                                {item.nome}
+                            </span>
+                            {item.obrigatorio && (
+                                <span className="rounded border border-warning-border bg-warning-bg px-2 py-0.5 text-[11px] font-medium text-warning">
+                                    Obrigatório
+                                </span>
+                            )}
                         </>
                     );
                     return (
-                        <li
-                            className={`evidence-checklist__item${pendente ? " evidence-checklist__item--pendente" : ""}${selecionado ? " evidence-checklist__item--selecionado" : ""}`}
-                            key={item.id}
-                        >
+                        <li key={item.id}>
                             {selecionarItem ? (
-                                <button type="button" onClick={() => selecionarItem(item.id)}>{conteudo}</button>
-                            ) : <div>{conteudo}</div>}
+                                <button
+                                    type="button"
+                                    onClick={() => selecionarItem(item.id)}
+                                    className={cn(
+                                        "ds-focus-ring flex w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left transition-colors",
+                                        selecionado
+                                            ? "border-brand bg-surface-selected"
+                                            : "border-border-muted bg-subtle hover:bg-surface-hover",
+                                    )}
+                                >
+                                    {conteudo}
+                                </button>
+                            ) : (
+                                <div className="flex items-center gap-2.5 rounded-md border border-border-muted bg-subtle px-3 py-2">
+                                    {conteudo}
+                                </div>
+                            )}
                         </li>
                     );
                 })}

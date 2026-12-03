@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SVGProps } from "react";
-import { Link, useFetcher, useRouteLoaderData } from "react-router-dom";
+import { useFetcher, useRouteLoaderData } from "react-router-dom";
 import { exigirAcessoAoPainel } from "../../features/auth/auth.loader";
 import type { AdminActionData } from "../../features/auth/logout.action";
 import { cn } from "../../utils/classes";
@@ -8,20 +8,20 @@ type IconeProps = SVGProps<SVGSVGElement>;
 
 const estilos = {
     raiz: "user-menu relative flex-none",
-    botao: "user-menu__botao ds-focus-ring-offset flex items-center gap-3 rounded-md border-0 bg-transparent p-0 text-left text-foreground transition-colors hover:text-foreground-strong",
-    avatar: "user-menu__avatar grid h-11 w-11 flex-none place-items-center rounded-full bg-[#1f6feb] text-[17px] font-medium leading-none text-white",
+    botao: "user-menu__botao ds-focus-ring-offset flex items-center gap-2.5 rounded-md border-0 bg-transparent p-1 text-left text-foreground transition-colors hover:text-foreground-strong",
+    avatar: "user-menu__avatar grid h-9 w-9 flex-none place-items-center rounded-full bg-brand text-label-md font-semibold leading-none text-white",
     identificacao: "user-menu__identificacao grid min-w-0 text-left max-[640px]:hidden",
-    nome: "user-menu__nome max-w-64 truncate text-[18px] font-medium leading-6 text-foreground",
-    funcao: "user-menu__funcao text-[17px] font-normal leading-6 text-foreground-muted",
-    chevron: "user-menu__chevron h-5 w-5 text-foreground-muted transition-transform",
-    opcoes: "user-menu__opcoes absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(340px,calc(100vw-2rem))] rounded-lg border border-border-muted bg-surface-muted p-2 shadow-[0_8px_24px_rgb(1_4_9_/_75%)]",
-    cabecalho: "user-menu__cabecalho mb-2 grid gap-0.5 border-b border-border-muted px-2 pb-3 pt-1",
-    nomeCabecalho: "truncate text-[18px] font-medium leading-6 text-foreground-strong",
-    email: "truncate text-[17px] leading-6 text-foreground-muted",
-    item: "user-menu__item ds-menu-item ds-focus-ring gap-3 text-foreground no-underline hover:bg-surface-hover hover:text-foreground-strong",
-    sair: "user-menu__item user-menu__item--sair ds-menu-item ds-focus-ring gap-3 border-0 bg-transparent text-left text-error hover:bg-[#93000a]/20 disabled:cursor-wait disabled:opacity-60",
-    iconeItem: "h-[22px] w-[22px]",
-    erro: "user-menu__erro px-2 py-1 text-body-sm text-error",
+    nome: "user-menu__nome max-w-52 truncate text-body-md font-medium text-foreground-strong",
+    funcao: "user-menu__funcao text-body-sm font-normal text-foreground-muted",
+    chevron: "user-menu__chevron h-4 w-4 text-foreground-muted transition-transform",
+    opcoes: "user-menu__opcoes absolute right-0 top-[calc(100%+0.5rem)] z-30 w-[min(300px,calc(100vw-2rem))] rounded-lg border border-border-muted bg-card p-2 shadow-lg",
+    cabecalho: "user-menu__cabecalho mb-1.5 grid gap-0.5 border-b border-border-muted px-2 pb-2.5 pt-1",
+    nomeCabecalho: "truncate text-body-md font-semibold text-foreground-strong",
+    email: "truncate text-body-sm text-foreground-muted",
+    item: "user-menu__item ds-focus-ring flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-body-md font-medium text-foreground no-underline transition-colors hover:bg-surface-hover hover:text-foreground-strong",
+    sair: "user-menu__item user-menu__item--sair ds-focus-ring flex w-full items-center gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-2 text-left text-body-md font-medium text-danger transition-colors hover:bg-danger-bg disabled:cursor-wait disabled:opacity-60",
+    iconeItem: "h-4 w-4",
+    erro: "user-menu__erro px-2 py-1 text-body-sm text-danger",
 } as const;
 
 export default function UserMenu() {
@@ -89,15 +89,6 @@ export default function UserMenu() {
                             <span className={estilos.email}>{usuario.email}</span>
                         </div>
                     )}
-                    <Link
-                        className={estilos.item}
-                        to="/admin/perfil"
-                        role="menuitem"
-                        onClick={() => setMenuAberto(false)}
-                    >
-                        <IconeUsuario className={estilos.iconeItem} aria-hidden="true" />
-                        Perfil
-                    </Link>
                     <fetcher.Form method="post" action="/admin">
                         <input name="intent" type="hidden" value="logout" />
                         <button

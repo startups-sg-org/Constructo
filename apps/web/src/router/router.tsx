@@ -1,5 +1,7 @@
 import {
   createBrowserRouter,
+  Navigate,
+  redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type RouteObject,
@@ -255,14 +257,13 @@ export const rotas: RouteObject[] = [
           },
           {
             path: "empreendimentos/:empreendimentoId/evidencias",
-            element: (
-              <PaginaPainel
-                titulo="Galeria de evidências"
-                subtitulo="Consulte e filtre os registros visuais do avanço da obra."
-              >
-                <EvidenceGallery />
-              </PaginaPainel>
-            ),
+            loader: ({ params, request }: LoaderFunctionArgs) => {
+              const url = new URL(request.url);
+              const destino = params.empreendimentoId
+                ? `/admin/empreendimentos/${params.empreendimentoId}/documentos${url.search}${url.hash}`
+                : "/admin/obras";
+              return redirect(destino);
+            },
           },
           {
             path: "empreendimentos/:empreendimentoId/progressos/:progressoId/evidencias",
@@ -293,17 +294,16 @@ export const rotas: RouteObject[] = [
           {
             path: "contratos",
             element: (
-              <PaginaPainel titulo="Contratos" subtitulo="Consulte e administre os contratos." />
+              <Navigate
+                to="/admin/obras"
+                state={{ avisoContratos: true }}
+                replace
+              />
             ),
           },
           {
             path: "perfil",
-            element: (
-              <PaginaPainel
-                titulo="Perfil"
-                subtitulo="Consulte e atualize as informações da sua conta."
-              />
-            ),
+            element: <Navigate to="/admin" replace />,
           },
         ],
       },

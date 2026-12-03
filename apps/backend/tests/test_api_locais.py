@@ -97,6 +97,10 @@ def test_consulta_progresso_consolidado_do_empreendimento(cliente, monkeypatch):
         "em_andamento": 2,
         "nao_iniciados": 3,
         "percentual": 38,
+        "percentual_fisico": "0.00",
+        "percentual_financeiro": "0.00",
+        "valor_contratado": "0.00",
+        "valor_medido": "0.00",
         "status": "EM_ANDAMENTO",
         "macroetapas": [{
             "etapa_id": 5,
@@ -107,6 +111,10 @@ def test_consulta_progresso_consolidado_do_empreendimento(cliente, monkeypatch):
             "em_andamento": 2,
             "nao_iniciados": 3,
             "percentual": 38,
+            "percentual_fisico": "0.00",
+            "percentual_financeiro": "0.00",
+            "valor_contratado": "0.00",
+            "valor_medido": "0.00",
             "status": "EM_ANDAMENTO",
         }],
     }

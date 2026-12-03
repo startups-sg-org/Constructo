@@ -6,6 +6,7 @@ import {
     type ProtocoloEvidenciaStatus,
 } from "../../features/evidencias/evidencias.service";
 import { ApiError } from "../../services/api";
+import { Button, FeedbackBanner } from "../ui";
 import EvidenceChecklist from "./EvidenceChecklist";
 
 type EvidenceChecklistUploaderProps = {
@@ -61,7 +62,7 @@ export default function EvidenceChecklistUploader({
                 onSelecionarItem={setItemSelecionadoId}
             />
             {itemSelecionadoId !== null && (
-                <div className="barra-acoes">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                     <input
                         ref={inputRef}
                         type="file"
@@ -70,17 +71,17 @@ export default function EvidenceChecklistUploader({
                         disabled={enviando}
                         hidden
                     />
-                    <button
-                        className="botao primario"
-                        type="button"
+                    <Button
+                        variant="primary"
                         onClick={() => inputRef.current?.click()}
-                        disabled={enviando}
+                        isLoading={enviando}
+                        loadingText="Registrando..."
                     >
-                        {enviando ? "Registrando..." : "Adicionar evidência ao item"}
-                    </button>
+                        Adicionar evidência ao item
+                    </Button>
                 </div>
             )}
-            {erro && <p className="feedback-painel feedback-painel--erro" role="alert">{erro}</p>}
+            {erro && <FeedbackBanner variant="error" message={erro} className="mt-3" />}
         </div>
     );
 }

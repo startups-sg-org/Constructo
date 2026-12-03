@@ -3,8 +3,13 @@ import { useFetcher, useLoaderData } from "react-router-dom";
 
 import EvidenceChecklist from "../../../componentes/EvidenceChecklist/EvidenceChecklist";
 import ProtocolStatusIndicator from "../../../componentes/ProtocolStatusIndicator/ProtocolStatusIndicator";
+import {
+    Button,
+    FeedbackBanner,
+    Input,
+    Textarea,
+} from "../../../componentes/ui";
 import type { carregarChecklistEvidencias } from "../../../features/protocolos/evidencias.loader";
-import "./EvidenceCapturePage.css";
 
 type ResultadoAcao = { ok?: boolean; erro?: string };
 
@@ -14,53 +19,67 @@ export default function EvidenceCapturePage() {
     const fetcher = useFetcher();
     const resultado = fetcher.data as ResultadoAcao | undefined;
 
-
     return (
-        <div className="evidence-capture-page">
+        <div className="grid gap-5">
             <ProtocolStatusIndicator
                 estado={status.estado}
                 quantidadeRegistrada={status.quantidade_registrada}
                 quantidadeMinima={status.quantidade_minima}
                 pendencias={status.pendencias}
             />
-            <div className="evidence-capture-page__grid">
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.85fr)]">
                 <EvidenceChecklist
                     status={status}
                     selecionadoId={itemSelecionado}
                     onSelectItem={setItemSelecionado}
                 />
-                <section className="evidence-capture-page__form" aria-labelledby="nova-evidencia">
-                    <h3 id="nova-evidencia">Adicionar evidência</h3>
-                    <p>
-                        {itemSelecionado
-                            ? `A evidência será relacionada a “${status.itens.find((item) => item.id === itemSelecionado)?.nome}”.`
-                            : "Selecione um item do checklist ou registre uma evidência geral."}
-                    </p>
-                    <fetcher.Form method="post">
+                <section className="ds-panel grid gap-4 p-5" aria-labelledby="nova-evidencia">
+                    <div className="grid gap-1 border-b border-border-muted pb-3">
+                        <h3 id="nova-evidencia" className="m-0 font-display text-headline-sm font-semibold text-foreground-strong">
+                            Adicionar evidência
+                        </h3>
+                        <p className="m-0 text-[13px] leading-5 text-foreground-muted">
+                            {itemSelecionado
+                                ? `A evidência será relacionada a “${status.itens.find((item) => item.id === itemSelecionado)?.nome}”.`
+                                : "Selecione um item do checklist ou registre uma evidência geral."}
+                        </p>
+                    </div>
+                    <fetcher.Form method="post" className="grid gap-3">
                         <input
                             type="hidden"
                             name="item_protocolo_id"
                             value={itemSelecionado ?? ""}
                         />
-                        <label>
-                            URL do arquivo
-                            <input
-                                name="arquivo_url"
-                                type="url"
-                                placeholder="https://..."
-                                required
-                            />
-                        </label>
-                        <label>
-                            Descrição
-                            <textarea name="descricao" rows={3} />
-                        </label>
-                        <button type="submit" disabled={fetcher.state !== "idle"}>
-                            {fetcher.state !== "idle" ? "Registrando..." : "Registrar evidência"}
-                        </button>
+                        <Input
+                            label="URL do arquivo"
+                            name="arquivo_url"
+                            type="url"
+                            placeholder="https://..."
+                            required
+                        />
+                        <Textarea
+                            label="Descrição"
+                            name="descricao"
+                            rows={3}
+                        />
+                        <div className="flex justify-end pt-1">
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                isLoading={fetcher.state !== "idle"}
+                                loadingText="Registrando..."
+                            >
+                                Registrar evidência
+                            </Button>
+                        </div>
                     </fetcher.Form>
-                    {resultado?.erro && <p role="alert">{resultado.erro}</p>}
-                    {resultado?.ok && <p role="status">Evidência registrada e checklist atualizado.</p>}
+                    {resultado?.erro && <FeedbackBanner variant="error" message={resultado.erro} />}
+                    {resultado?.ok && (
+                        <FeedbackBanner
+                            variant="success"
+                            message="Evidência registrada e checklist atualizado."
+                        />
+                    )}
                 </section>
             </div>
         </div>

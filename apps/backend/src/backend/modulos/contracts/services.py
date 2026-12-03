@@ -4,7 +4,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import Empresa
+from backend.modulos.dominio.modelos import Etapa, Taxonomia
+
+from .models import Empresa, ItemBoletimMedicao
 from .repository import ContratosRepo, EmpresaRepo, ItensContratuaisRepo
 from .schema.contratos_schema import (
     Contrato_FromDB_Schema,
@@ -13,6 +15,7 @@ from .schema.contratos_schema import (
     Contrato_UpdateRequest_Schema,
     ContratoResumo_FromDB_Schema,
     StatusContratoEnum,
+    datetime_em_utc,
 )
 from .schema.empresas_schema import (
     Empresa_FromDB_Schema,
@@ -23,6 +26,9 @@ from .schema.empresas_schema import (
     TipoEmpresaEnum,
 )
 from .schema.itens_contratuais_schemas import (
+    AditivoContratual_FromDB_Schema,
+    AditivoContratual_FromRequest_Schema,
+    ItemContratual_ComSaldo_Schema,
     ItemContratual_FromDB_Schema,
     ItemContratual_FromRequest_Schema,
     ItemContratual_StatusRequest_Schema,
@@ -199,6 +205,22 @@ class ItemContratualService:
         self.item_repo = ItensContratuaisRepo()
         self.contrato_repo = ContratosRepo()
 
+    async def _validar_etapa_do_empreendimento(
+        self, db: AsyncSession, empreendimento_id: int, etapa_id: int | None
+    ) -> None:
+        if etapa_id is None:
+            return
+        etapa = await db.scalar(
+            select(Etapa)
+            .join(Taxonomia, Etapa.taxonomia_id == Taxonomia.id)
+            .where(Etapa.id == etapa_id, Taxonomia.empreendimento_id == empreendimento_id)
+        )
+        if etapa is None:
+            raise HTTPException(
+                status_code=422,
+                detail="A etapa informada não pertence à taxonomia deste empreendimento.",
+            )
+
     async def create_item_contratual(
         self, db: AsyncSession, contrato_id: uuid.UUID, payload: ItemContratual_FromRequest_Schema
     ) -> ItemContratual_FromDB_Schema:
@@ -211,6 +233,9 @@ class ItemContratualService:
                 status_code=403, detail="Só é permitido adicionar itens a contratos ATIVOS."
             )
 
+        await self._validar_etapa_do_empreendimento(
+            db, contrato.empreendimento_id, payload.etapa_id
+        )
         return await self.item_repo.create_item_contratual(db, contrato_id, payload)
 
     async def get_item_contratual(
@@ -241,6 +266,30 @@ class ItemContratualService:
         if not item:
             raise HTTPException(status_code=404, detail="Item contratual não encontrado.")
 
+        campos_financeiros = {
+            "quantidade",
+            "preco_unitario_sem_bdi",
+            "bdi_percentual",
+            "valor_unitario",
+        }
+        alterados = set(payload.model_dump(exclude_unset=True).keys())
+        if alterados & campos_financeiros:
+            medido = await db.scalar(
+                select(ItemBoletimMedicao.id).where(
+                    ItemBoletimMedicao.item_contratual_id == item_id
+                )
+            )
+            if medido is not None:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Item já possui medições vinculadas; utilize aditivo contratual.",
+                )
+
+        if payload.etapa_id is not None:
+            await self._validar_etapa_do_empreendimento(
+                db, contrato.empreendimento_id, payload.etapa_id
+            )
+
         return await self.item_repo.update_item_contratual(db, contrato_id, item_id, payload)
 
     async def atualizar_status_item(
@@ -268,3 +317,42 @@ class ItemContratualService:
         atualizado = await self.item_repo.atualizar_status_item(db, contrato_id, item_id, payload)
         assert atualizado is not None
         return atualizado
+
+    async def registrar_aditivo(
+        self,
+        db: AsyncSession,
+        contrato_id: uuid.UUID,
+        item_id: uuid.UUID,
+        payload: AditivoContratual_FromRequest_Schema,
+    ) -> AditivoContratual_FromDB_Schema:
+        contrato = await self.contrato_repo.get_contrato(db, contrato_id)
+        if not contrato:
+            raise HTTPException(status_code=404, detail="Contrato não encontrado.")
+        if contrato.status != StatusContratoEnum.ATIVO:
+            raise HTTPException(
+                status_code=403, detail="Só é permitido aditivar itens de contratos ATIVOS."
+            )
+
+        try:
+            _, aditivo = await self.item_repo.registrar_aditivo(db, contrato_id, item_id, payload)
+            return aditivo
+        except ValueError as erro:
+            mensagem = str(erro)
+            status_code = 404 if "não encontrado" in mensagem else 422
+            raise HTTPException(status_code=status_code, detail=mensagem) from erro
+
+    async def listar_aditivos_item(
+        self, db: AsyncSession, contrato_id: uuid.UUID, item_id: uuid.UUID
+    ) -> list[AditivoContratual_FromDB_Schema]:
+        item = await self.item_repo.get_item_contratual(db, contrato_id, item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Item contratual não encontrado.")
+        return await self.item_repo.listar_aditivos_item(db, contrato_id, item_id)
+
+    async def listar_itens_com_saldo(
+        self, db: AsyncSession, contrato_id: uuid.UUID
+    ) -> list[ItemContratual_ComSaldo_Schema]:
+        contrato = await self.contrato_repo.get_contrato(db, contrato_id)
+        if not contrato:
+            raise HTTPException(status_code=404, detail="Contrato não encontrado.")
+        return await self.item_repo.listar_itens_com_saldo(db, contrato_id)
