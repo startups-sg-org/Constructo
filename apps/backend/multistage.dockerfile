@@ -88,4 +88,3 @@ ENTRYPOINT []
 # COMANDO PARA RODAR O SERVIDOR UVICORN DO PROJEO
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --host 0.0.0.0 --port 8000 backend.main:app"]
 
-##################################################################################################################
