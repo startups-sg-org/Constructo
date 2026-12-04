@@ -1,309 +1,216 @@
 <div align="center">
+  <img src="docs/assets/readme/constructo-logo-preview.jpg" alt="Símbolo C branco do Constructo sobre fundo escuro para contraste" width="82" />
 
-<img src="public/assets/img/logo-uft.png" width="120" alt="Logo da Universidade Federal do Tocantins" />
+# 🏗️ Constructo
 
-<h1>Constructo</h1>
+![Tamanho do repositório](https://img.shields.io/github/repo-size/startups-sg-org/Constructo?style=for-the-badge)
+![Linguagens no repositório](https://img.shields.io/github/languages/count/startups-sg-org/Constructo?style=for-the-badge)
+![Forks](https://img.shields.io/github/forks/startups-sg-org/Constructo?style=for-the-badge)
+![Issues abertas](https://img.shields.io/github/issues/startups-sg-org/Constructo?style=for-the-badge)
+![Pull requests abertas](https://img.shields.io/github/issues-pr/startups-sg-org/Constructo?style=for-the-badge)
+![Curso](https://img.shields.io/badge/Curso-Ci%C3%AAncia_da_Computa%C3%A7%C3%A3o-1B3A5B?style=for-the-badge)
+![Professor](https://img.shields.io/badge/Professor-Dr._Edeilson_Milhomem_da_Silva-2E7D9A?style=for-the-badge)
+![Período](https://img.shields.io/badge/Per%C3%ADodo-2026%2F2-4CAF93?style=for-the-badge)
 
-<p><strong>Gestão e acompanhamento inteligente de obras com dados geoespaciais</strong></p>
-
+**Construindo uma gestão mais clara.** A Constructo centraliza o acompanhamento de obras, contratos e medições em uma plataforma web e mobile.
+Construtoras organizam informações para apoiar decisões, enquanto clientes acompanham as atualizações e evidências publicadas sobre seus imóveis.
 </div>
 
 ---
 
-## 👥 Equipe
+## 🏗️ Sobre o produto
 
+O **Constructo** é uma plataforma web e mobile que centraliza e organiza o acompanhamento de obras, contratos e medições. Construtoras podem organizar dados para apoiar decisões mais seguras, enquanto compradores acompanham a evolução do imóvel com mais transparência e tranquilidade.
 
-- [José Carlos da Silva Neto](https://github.com/jcarlos721)
-- [Eduardo Lopes de Oliveira Torres](https://github.com/EduLps1)
-- [Pedro Ryan Oliveira de Almeida](https://github.com/PdroRyan)
-- [Ricardo Lopes Tomaz](https://github.com/ricardolopestomaz)
-- [Samuel Andrade Luz Carneiro](https://github.com/Samuel1-salc)
-- [Matheus Henrique de Freitas](https://github.com/MatheusHFreitas)
+O produto busca aproximar os dados operacionais usados pelas empresas das informações disponibilizadas aos clientes. O repositório contém uma aplicação web, um aplicativo mobile e uma API. Entre os domínios implementados estão usuários, empreendimentos, etapas, locais, marcos e progresso, contratos e medições, protocolos de evidências e arquivos de evidência. A interface e o grau de integração variam por módulo; este README diferencia recursos existentes no código de objetivos do produto.
 
----
+## 🎯 Problema e proposta
 
-## 📚 Documentação
+O acompanhamento de empreendimentos pode envolver cronogramas, contratos, medições, relatórios, documentos técnicos, fotografias e comunicados armazenados em ferramentas diferentes. Essa fragmentação torna mais difícil relacionar o avanço informado às obrigações e aos registros que o comprovam.
 
-Este repositório divide sua documentação nas seguintes partes:
+O Constructo busca organizar esses dados em fluxos de gestão e consulta. A visão do produto conecta:
 
-1. **README.md** — visão do produto e entregáveis da disciplina;
-2. **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — organização do monorepo e regras entre camadas;
-3. **[ORIENTACOES.md](docs/ORIENTACOES.md)** — convenções práticas de desenvolvimento;
-4. **[STACK_TECNOLOGICA.md](docs/STACK_TECNOLOGICA.md)** — tecnologias adotadas e papel de cada componente;
-5. **[EVOLUCAO_FUTURA.md](docs/EVOLUCAO_FUTURA.md)** — recursos planejados para depois da entrega acadêmica.
-6. [APRESENTAÇÂO](https://docs.google.com/presentation/d/1uQY6DzLWbu-X3zx9U3bKnA0ORNaARdalDwjyThqMRho/edit?usp=sharing) - Slide de aprensentação do projeto.
+<div align="center">
+<strong>Planejamento → execução → medição → evidência → validação → publicação</strong>
+</div>
 
----
+Esse fluxo descreve a visão do produto. Nem todas as etapas, em especial aprovação formal e publicação para clientes, estão implementadas de ponta a ponta.
 
-## 🧱 Aplicações e monorepo
+## 👥 Público-alvo e proposta de valor
 
-O Constructo é um produto web e mobile mantido em um monorepo pnpm:
+| Segmento | Necessidade atendida |
+| --- | --- |
+| Executoras, incorporadoras e empresas da construção | Centralizar dados, organizar o acompanhamento e apoiar decisões durante a obra. |
+| Gestores, engenheiros e equipes de campo | Acompanhar etapas e contratos e registrar evidências no canteiro. |
+| Compradores de imóveis | Consultar pelo celular ou computador as atualizações e evidências disponibilizadas sobre o imóvel. |
+| Investidores | Acompanhar as informações do empreendimento que forem disponibilizadas e autorizadas. |
+
+O foco primário são executoras, incorporadoras e demais empresas do setor da construção. Compradores e investidores são públicos atendidos pela transparência das informações que a empresa decidir publicar.
+
+### 💎 Proposta de valor
+
+- **Para executoras e incorporadoras:** centralizar e organizar dados de planejamento, contratos, medições e execução para apoiar decisões mais assertivas, fortalecer a comunicação com clientes e reduzir visitas presenciais de acompanhamento que interrompem a rotina das equipes técnicas.
+- **Para clientes:** acompanhar pelo celular ou computador as informações e evidências publicadas sobre a obra, com mais clareza sobre a evolução do investimento e sem precisar ir ao canteiro.
+
+## ✅ Recursos presentes no repositório
+
+- **Usuários:** cadastro, autenticação e operações administrativas de usuários e papéis.
+- **Empreendimentos e progresso:** cadastro e atualização de empreendimentos, etapas, locais, marcos e consulta de progresso.
+- **Contratos e medições:** operações para empresas, contratos, itens contratuais e medições.
+- **Protocolos de evidências:** cadastro de protocolos e itens, associação a marcos e consulta de pendências e status.
+- **Evidências:** registro e consulta de evidências; upload de imagens no backend com armazenamento local configurável.
+- **Aplicativo mobile:** áreas para empresa e cliente, com fluxos de obra, evidências, cronograma, contratos e feed. Há também suporte local e sincronização offline em desenvolvimento.
+- **Aplicação web:** telas administrativas e fluxos para empreendimentos, usuários, evidências, protocolos e medições.
+
+Essa lista indica áreas encontradas no código; não implica que todos os fluxos estejam completos, implantados ou prontos para produção.
+
+## 📱 Telas do projeto
+
+As imagens abaixo apresentam telas e conceitos visuais das aplicações web e mobile. Alguns dados exibidos são demonstrativos e as imagens não garantem que cada tela ou indicador esteja conectado à versão atual do sistema.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Painel do empreendimento — web</strong><br />
+      <img src="docs/assets/readme/tela-web-empreendimento.png" alt="Conceito de painel web do empreendimento com estrutura e resumo do progresso" width="100%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Galeria de evidências — web</strong><br />
+      <img src="docs/assets/readme/tela-web-evidencias.png" alt="Conceito de galeria web para consulta e validação de evidências fotográficas" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Resumo do empreendimento — mobile</strong><br />
+      <img src="docs/assets/readme/tela-mobile-cliente-resumo.png" alt="Tela mobile de resumo do empreendimento, progresso e cronograma para o cliente" width="48%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Feed da obra — mobile</strong><br />
+      <img src="docs/assets/readme/tela-mobile-cliente-feed.png" alt="Tela mobile de feed da obra com atualização visual do empreendimento" width="48%" />
+    </td>
+  </tr>
+</table>
+
+## 🚀 Visão e recursos planejados
+
+Os itens desta seção expressam a proposta e o escopo acadêmico pretendido. Eles não devem ser interpretados como funcionalidades já entregues:
+
+- planejamento sob medida, com criação de marcos e cronogramas para cada obra;
+- controle orientado a metas, com métricas e indicadores de desempenho;
+- acompanhamento de contratos e organização das etapas alinhados aos termos estabelecidos;
+- gestão centralizada e atualização das informações do acompanhamento da obra;
+- comprovação visual do progresso por fotos e vídeos padronizados;
+- organização estrutural por taxonomia do empreendimento;
+- monitoramento do avanço físico da obra;
+- feed mobile da construtora para registrar evidências e atualizações no canteiro;
+- feed mobile do cliente para consultar avanços e evidências publicadas;
+- fluxo completo de revisão, aprovação e publicação de atualizações;
+- timeline e notificações integradas para equipes e clientes;
+- auditoria abrangente e isolamento multiempresa em todos os domínios;
+- visualização tridimensional ou integração BIM (GLB, glTF, BIM ou IFC).
+
+A visualização tridimensional está fora do escopo acadêmico atual. Os feeds mobile e outros fluxos ainda podem ter limitações de integração; consulte a seção de recursos presentes no repositório para distinguir as telas e operações existentes dos objetivos futuros.
+
+## 🧱 Aplicações e arquitetura
+
+O repositório é um monorepo pnpm:
 
 ```text
-apps/web     → aplicação web React + Vite
-apps/mobile  → aplicação mobile React Native + Expo
+apps/
+├── web/       Aplicação React + TypeScript + Vite
+├── mobile/    Aplicativo React Native + Expo Router
+└── backend/   API Python + FastAPI
+packages/
+└── shared/   Pacote compartilhado do workspace JavaScript/TypeScript
 ```
 
-O backend Django REST Framework está previsto na arquitetura e será adicionado como um serviço separado quando sua implementação começar.
+O backend usa PostgreSQL, SQLAlchemy assíncrono, `asyncpg` e Alembic para migrações. O workspace JavaScript usa pnpm; o backend usa uv.
 
-### Pré-requisitos
+## 🗂️ O que você encontra aqui
 
-- Node.js 22.22 ou superior;
-- pnpm 11.21.0, preferencialmente ativado por Corepack.
+| Pasta | Para quê | O que contém |
+| --- | --- | --- |
+| [`apps/web/`](apps/web/) | Aplicação web | Interface React + TypeScript + Vite para gestão de empreendimentos, usuários, contratos, medições e evidências. |
+| [`apps/mobile/`](apps/mobile/) | Aplicativo mobile | Aplicação React Native + Expo com áreas para empresa e cliente. |
+| [`apps/backend/`](apps/backend/) | API e persistência | API FastAPI, módulos de domínio, contratos, evidências e usuários, além de migrações Alembic e testes Python. |
+| [`packages/shared/`](packages/shared/) | Código compartilhado | Pacote do workspace JavaScript/TypeScript usado pelas aplicações. |
+| [`docs/`](docs/) | Documentação do projeto | Especificações de domínio, evidências, clientes e aplicativo mobile. |
+| [`docs/assets/readme/`](docs/assets/readme/) | Imagens deste README | Capa, logo e telas ilustrativas das aplicações. |
 
-### Instalação e execução
+## ⚙️ Executar localmente
 
-Execute todos os comandos de instalação e validação na raiz do repositório:
+### 🌐 Web e mobile
+
+Requisitos: Node.js compatível com as dependências do projeto e pnpm. Na raiz do repositório:
 
 ```bash
 pnpm install
 pnpm dev:web
-pnpm dev:mobile
-pnpm check
 ```
 
-Copie o `.env.example` de cada aplicativo para um arquivo `.env.local` quando precisar configurar a URL da API.
+Em outro terminal, para iniciar o Expo:
 
----
+```bash
+pnpm dev:mobile
+```
+
+Para executar a versão web do aplicativo Expo, use `pnpm --filter mobile web`. Os comandos de lint, teste e build disponíveis para a aplicação web são:
+
+```bash
+pnpm --filter web lint
+pnpm --filter web test
+pnpm --filter web build
+```
+
+### 🐍 Backend
+
+Consulte [`apps/backend/README.md`](apps/backend/README.md) para a configuração completa. Em resumo, copie `apps/backend/.env.example` para `apps/backend/.env`, ajuste as credenciais locais e inicie os serviços na pasta do backend:
+
+```bash
+cd apps/backend
+docker compose up --watch
+```
+
+A API fica disponível em `http://localhost:8000`, com documentação interativa em `/docs` e health check em `/health`.
+
+Para instalar dependências e executar as verificações Python localmente:
+
+```bash
+cd apps/backend
+uv sync --locked
+uv run --locked ruff check src tests alembic/env.py alembic/versions scripts
+uv run --locked pytest
+```
+
+`docker compose down -v` também apaga os volumes locais do banco e dos uploads; use-o apenas se quiser remover esses dados.
+
+## 📚 Estrutura de documentação
+
+- [`apps/backend/README.md`](apps/backend/README.md) — configuração e execução da API.
+- [`docs/epic-01-dominio.md`](docs/epic-01-dominio.md) — domínio de empreendimentos, etapas, locais, marcos e progresso.
+- [`docs/dtos-gestao-evidencias.md`](docs/dtos-gestao-evidencias.md) — contratos de dados para gestão de evidências.
+- [`docs/planejamento-modulo-clientes.md`](docs/planejamento-modulo-clientes.md) — planejamento do módulo de clientes.
+- [`docs/mobile-spec/`](docs/mobile-spec/) — especificações e roteiro do aplicativo mobile.
+- [Apresentação do projeto](https://docs.google.com/presentation/d/1uQY6DzLWbu-X3zx9U3bKnA0ORNaARdalDwjyThqMRho/edit?usp=sharing).
 
 ## 🎓 Informações acadêmicas
 
-<div align="center">
-
-<table align="center">
-  <tbody>
-    <tr>
-      <th align="left">Instituição</th>
-      <td align="left">Universidade Federal do Tocantins (UFT)</td>
-    </tr>
-    <tr>
-      <th align="left">Curso</th>
-      <td align="left">Bacharelado em Ciência da Computação</td>
-    </tr>
-    <tr>
-      <th align="left">Disciplina</th>
-      <td align="left">Desenvolvimento Webmobile</td>
-    </tr>
-    <tr>
-      <th align="left">Professor</th>
-      <td align="left">Jackson Gomes de Souza</td>
-    </tr>
-    <tr>
-      <th align="left">Semestre</th>
-      <td align="left">2026.2</td>
-    </tr>
-  </tbody>
-</table>
-
-</div>
-
----
-
-# 🏗️ Sobre o produto
-
-O **Constructo** é uma plataforma de gestão e acompanhamento de obras projetada para reunir, em uma única aplicação, informações operacionais, documentos, evidências, indicadores e dados geoespaciais relacionados à execução de empreendimentos.
-
-A proposta é reduzir a fragmentação de informações que normalmente ficam distribuídas entre planilhas, relatórios, arquivos, mensagens e sistemas distintos.
-
-O produto organiza essas informações em uma experiência integrada, permitindo que gestores, equipes responsáveis e clientes acompanhem a evolução de uma obra a partir de diferentes níveis de detalhe.
-
-Um dos elementos centrais da solução é o uso de **GeoJSON** para representar geograficamente obras e áreas de interesse. Ao selecionar uma obra no mapa, o usuário poderá visualizar sua situação, indicadores de execução e, quando necessário, acessar os documentos que sustentam cada informação apresentada.
-
----
-
-## 🎯 Problema
-
-O acompanhamento de uma obra costuma envolver diferentes fontes de informação:
-
-- cronogramas;
-- planilhas de medição;
-- relatórios;
-- documentos técnicos;
-- registros fotográficos;
-- informações financeiras;
-- comunicados;
-- dados de segurança e qualidade.
-
-Quando esses dados permanecem separados, torna-se mais difícil responder rapidamente perguntas como:
-
-- Onde está a obra?
-- Qual é seu estágio atual?
-- Está dentro do prazo?
-- Está dentro do orçamento?
-- Existem problemas de qualidade?
-- Existem pendências críticas?
-- Qual documento originou determinado indicador?
-
-O **Constructo** busca transformar essas informações em uma visão integrada e rastreável.
-
----
-
-# 💡 Solução proposta
-
-A aplicação será estruturada em módulos complementares.
-
-O fluxo de acompanhamento pode ser resumido da seguinte forma:
-
-<p align="center">
-<strong>Obra → território → situação → indicador → causa → evidência</strong>
-</p>
-
-A plataforma deverá permitir que o usuário navegue desde uma visão resumida da obra até os dados e documentos que sustentam cada informação apresentada.
-
----
-
-# 📦 Escopo da entrega da disciplina
-
-Para a disciplina de **Desenvolvimento Webmobile**, a equipe pretende entregar a plataforma funcional contemplando os módulos descritos abaixo.
-
-> [!IMPORTANT]
-> A principal funcionalidade da visão completa do produto que **não fará parte da entrega da disciplina** é a **visualização tridimensional do imóvel/empreendimento**, incluindo o processamento e a renderização de modelos GLB, glTF, BIM ou IFC.
-
----
-
-## 1. Autenticação, autorização e usuários
-
-A aplicação deverá possuir mecanismos para:
-
-- autenticação de usuários;
-- autorização de acesso;
-- gestão de perfis e permissões;
-- controle das funcionalidades disponíveis conforme o tipo de usuário.
-
----
-
-## 2. Gestão da estrutura dos empreendimentos
-
-A plataforma deverá permitir organizar informações relacionadas a:
-
-- construtoras;
-- empreendimentos;
-- obras;
-- torres;
-- pavimentos;
-- unidades.
-
-Essa estrutura será utilizada pelos demais módulos da aplicação.
-
----
-
-## 3. Gestão administrativa das obras
-
-Usuários autorizados poderão cadastrar, editar e acompanhar informações das obras por meio de interfaces administrativas.
-
-O módulo deverá permitir manter atualizados dados relevantes para o acompanhamento dos empreendimentos.
-
----
-
-## 4. Atualizações, aprovação e publicação
-
-A plataforma deverá suportar um fluxo de atualização das informações da obra, permitindo separar o processo de:
-
-1. registro da atualização;
-2. validação pelo responsável;
-3. aprovação;
-4. publicação das informações.
-
-O objetivo é evitar que dados ainda não validados sejam apresentados como informações oficiais.
-
----
-
-## 5. Fotos, documentos e evidências
-
-As obras poderão possuir arquivos vinculados às suas atualizações, como:
-
-- fotografias;
-- plantas;
-- relatórios;
-- planilhas;
-- documentos técnicos;
-- outras evidências de execução.
-
-Esses arquivos poderão servir tanto para consulta quanto para comprovar informações apresentadas nos módulos de acompanhamento.
-
----
-
-## 6. Timeline, comunicados e notificações
-
-O Constructo deverá reunir as principais atualizações da obra em uma linha do tempo.
-
-A plataforma poderá utilizar essa estrutura para apresentar:
-
-- avanço da obra;
-- novas evidências;
-- alterações importantes;
-- comunicados oficiais;
-- notificações destinadas aos usuários relacionados ao empreendimento.
-
----
-
-## 7. Módulo Meu Apê
-
-Clientes poderão ser vinculados às respectivas unidades para acessar uma visão direcionada ao seu imóvel.
-
-O módulo deverá permitir consultar informações publicadas sobre o empreendimento e sua evolução.
-
-A **visualização tridimensional do imóvel**, entretanto, ficará fora da entrega acadêmica atual.
-
----
-
-## 8. Auditoria e histórico
-
-As principais alterações realizadas no sistema deverão possuir rastreabilidade.
-
-A aplicação deverá manter informações suficientes para identificar:
-
-- o que foi alterado;
-- quando a alteração ocorreu;
-- quem realizou a alteração;
-- qual era o estado anterior, quando aplicável.
-
----
-
-## 9. Isolamento entre construtoras
-
-A aplicação será organizada para impedir que dados pertencentes a uma construtora sejam acessados indevidamente por usuários de outra organização.
-
----
-
-## 10. DOMINUS — Inteligência territorial da obra
-
-O **DOMINUS** será o módulo geoespacial do **Constructo**, responsável por representar obras e áreas de interesse diretamente sobre o território.
-
-A representação geográfica utilizará dados no formato **GeoJSON**, permitindo delimitar áreas relacionadas às obras cadastradas e associar informações de acompanhamento a essas regiões.
-
-<div align="center">
-
-<img src="public/assets/img/mapa_palmas.png" width="850" alt="Interface do módulo DOMINUS">
-
-</div>
-
-Ao selecionar uma obra ou área representada no mapa, o usuário poderá acessar uma visão resumida de sua situação.
-
-O módulo poderá apresentar indicadores relacionados a:
-
-- progresso físico;
-- situação do cronograma;
-- custos e desvios financeiros;
-- produtividade;
-- qualidade da execução;
-- riscos e ocorrências;
-- situação geral da obra.
-
-Sempre que aplicável, os indicadores poderão ser relacionados às respectivas **fontes de evidência**, permitindo que o usuário avance da visão resumida apresentada no mapa até:
-
-- planilhas;
-- relatórios;
-- documentos técnicos;
-- registros fotográficos;
-- demais arquivos vinculados à obra.
-
-O objetivo do módulo é permitir uma navegação baseada no fluxo:
-
-<p align="center">
-<strong>território → obra → situação → indicador → evidência</strong>
-</p>
-
-Dessa forma, o **DOMINUS** funcionará como uma interface territorial para consulta e acompanhamento das informações gerenciadas pelos demais módulos do Constructo.
-
----
+| Informação | Descrição |
+| --- | --- |
+| Instituição | Universidade Federal do Tocantins (UFT) |
+| Curso | Bacharelado em Ciência da Computação |
+| Grupo | 7 — Constructo |
+| Disciplina | Desenvolvimento Webmobile |
+| Professor | Jackson Gomes de Souza |
+| Disciplina associada à proposta de startup | Projeto de Sistemas |
+| Professor de Projeto de Sistemas | Edeilson Milhomem |
+| Semestre | 2026.2 |
+
+## 🤝 Possíveis parceiros
+
+- **Construtoras e incorporadoras privadas:** potenciais parceiras interessadas em escala, eficiência operacional e relacionamento com clientes. MRV, FAMA Empreendimentos e Urban são referências do setor, não parcerias formalizadas.
+- **Gestores de obras públicas:** potenciais usuários institucionais em projetos governamentais e de infraestrutura que exigem rastreabilidade, laudos técnicos e prestação de contas.
+
+## 🙌 Contribuidores
+
+[![Contribuidores do Constructo](https://contrib.rocks/image?repo=startups-sg-org/Constructo)](https://github.com/startups-sg-org/Constructo/graphs/contributors)
