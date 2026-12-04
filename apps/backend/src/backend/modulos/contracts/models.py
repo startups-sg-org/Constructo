@@ -55,10 +55,10 @@ class Contrato(Base):
         ForeignKey("empreendimentos.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     contratante_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("empresa.id", ondelete="RESTRICT"), nullable=False
     )
     contratado_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("empresa.id", ondelete="RESTRICT"), nullable=False
     )
     descricao: Mapped[str] = mapped_column(Text, nullable=False)
     objeto: Mapped[str] = mapped_column(Text, nullable=False)
