@@ -1,41 +1,44 @@
-# Dependencies
+# Dependências e builds
 node_modules/
-**/node_modules/
-package-lock.json
-**/package-lock.json
-yarn.lock
-**/yarn.lock
-
-# Builds and test output
 dist/
-**/dist/
-coverage/
-**/coverage/
-.vitest/
-**/.vitest/
-*.tsbuildinfo
-
-# Expo
-.expo/
-**/.expo/
-web-build/
-**/web-build/
-
-# Environment files
+dist-ssr/
+build/
+# Maestri
+.maestri/
+maestri/
+# Variáveis de ambiente
 .env
 .env.*
 !.env.example
-!**/.env.example
 
-# Logs
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Bancos locais
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Logs e arquivos locais
 *.log
-pnpm-debug.log*
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Editors and operating systems
+*.local
+apps/backend/uploads/
 .DS_Store
+
+# Editores
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+#ambiente virutal python
+.venv
+venv/

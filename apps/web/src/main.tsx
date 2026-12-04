@@ -1,17 +1,15 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from '@app/App'
-import 'leaflet/dist/leaflet.css'
+import { StrictMode } from "react";
+import ReactDOM from "react-dom/client";
+import { RouterProvider } from "react-router-dom";
+import "bootstrap-icons/font/bootstrap-icons.css";
+import "./index.css";
 
-const rootElement = document.getElementById('root')
+import { router } from "./router/router";
 
-if (!rootElement) {
-  throw new Error('Elemento raiz #root não encontrado')
-}
+const root = document.getElementById("root")!;
 
-createRoot(rootElement).render(
+ReactDOM.createRoot(root).render(
   <StrictMode>
-    <App />
+    <RouterProvider router={router} />
   </StrictMode>,
-)
+);
