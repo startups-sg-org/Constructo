@@ -4,8 +4,14 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
-from backend.modulos.dominio.modelos import Etapa, Evidencia, Marco, ProgressoMarco, Taxonomia
-from backend.modulos.dominio.modelos import Evidencia, LocalObra, Marco, ProgressoMarco
+from backend.modulos.dominio.modelos import (
+    Etapa,
+    Evidencia,
+    LocalObra,
+    Marco,
+    ProgressoMarco,
+    Taxonomia,
+)
 from backend.modulos.dominio.regras import ProgressStatus
 from backend.modulos.usuarios.modelos import Usuario
 
@@ -110,11 +116,14 @@ class ProtocolosEvidenciaRepo:
         self, db: AsyncSession, protocolo_id: int, progresso_marco_id: int
     ) -> int:
         return await db.scalar(
-            select(func.count(Evidencia.id))
-            .join(ItemProtocolo, ItemProtocolo.id == Evidencia.item_protocolo_id)
-            .where(
-                ItemProtocolo.protocolo_id == protocolo_id,
+            select(func.count(Evidencia.id)).where(
                 Evidencia.progresso_marco_id == progresso_marco_id,
+                (
+                    Evidencia.item_protocolo_id.is_(None)
+                    | Evidencia.item_protocolo_id.in_(
+                        select(ItemProtocolo.id).where(ItemProtocolo.protocolo_id == protocolo_id)
+                    )
+                ),
             )
         ) or 0
 

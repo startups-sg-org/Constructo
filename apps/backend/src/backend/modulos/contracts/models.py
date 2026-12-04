@@ -55,10 +55,10 @@ class Contrato(Base):
         ForeignKey("empreendimentos.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     contratante_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("empresa.id", ondelete="RESTRICT"), nullable=False
     )
     contratado_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("empresa.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("empresa.id", ondelete="RESTRICT"), nullable=False
     )
     descricao: Mapped[str] = mapped_column(Text, nullable=False)
     objeto: Mapped[str] = mapped_column(Text, nullable=False)
@@ -110,7 +110,10 @@ class ItemContratual(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     contrato_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("contrato.id"), nullable=False, index=True
+        UUID(as_uuid=True),
+        ForeignKey("contrato.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
     )
     etapa_id: Mapped[int | None] = mapped_column(
         ForeignKey("etapas.id", ondelete="RESTRICT"), nullable=True, index=True
