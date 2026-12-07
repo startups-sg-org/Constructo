@@ -31,6 +31,7 @@ export interface BottomSheetProps {
   subtitle?: string;
   maxHeight?: `${number}%` | number;
   style?: StyleProp<ViewStyle>;
+  handleColor?: string;
 }
 
 export function BottomSheet({
@@ -40,6 +41,7 @@ export function BottomSheet({
   title,
   subtitle,
   style,
+  handleColor,
 }: BottomSheetProps) {
   const translateY = useSharedValue(600);
   const backdropOpacity = useSharedValue(0);
@@ -87,7 +89,7 @@ export function BottomSheet({
 
         <Animated.View style={[styles.sheet, sheetAnimatedStyle, style]}>
           <View style={styles.handleContainer}>
-            <View style={styles.handleBar} />
+            <View style={[styles.handleBar, handleColor ? { backgroundColor: handleColor } : null]} />
           </View>
 
           {title ? (

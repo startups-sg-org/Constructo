@@ -28,6 +28,7 @@ import { ConstructoRadius } from '../../constants/theme';
 export interface ImageLightboxProps {
   visible: boolean;
   imageUrl: string | null;
+  imagemLocal?: number;
   caption?: string;
   onClose: () => void;
 }
@@ -46,6 +47,7 @@ const SPRING = { damping: 18, stiffness: 220 } as const;
 export function ImageLightbox({
   visible,
   imageUrl,
+  imagemLocal,
   caption,
   onClose,
 }: ImageLightboxProps) {
@@ -186,7 +188,7 @@ export function ImageLightbox({
             <Animated.View style={styles.imageWrapper}>
               <Animated.View style={[styles.imageBox, imagemStyle]}>
                 <Image
-                  source={{ uri: imageUrl }}
+                  source={imagemLocal ?? { uri: imageUrl }}
                   style={styles.image}
                   contentFit="contain"
                   transition={200}

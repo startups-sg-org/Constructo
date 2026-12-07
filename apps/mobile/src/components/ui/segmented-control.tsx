@@ -27,6 +27,7 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   style?: StyleProp<ViewStyle>;
+  activeColor?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -34,6 +35,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   style,
+  activeColor = ConstructoColors.textoArdosia,
 }: SegmentedControlProps<T>) {
   return (
     <View style={[styles.segmentedTrack, style]}>
@@ -44,6 +46,7 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             option={opt}
             active={active}
+            activeColor={activeColor}
             onPress={() => {
               if (!active) {
                 Haptics.selectionAsync();
@@ -60,10 +63,12 @@ export function SegmentedControl<T extends string>({
 function SegmentItem<T extends string>({
   option,
   active,
+  activeColor,
   onPress,
 }: {
   option: SegmentOption<T>;
   active: boolean;
+  activeColor: string;
   onPress: () => void;
 }) {
   return (
@@ -79,13 +84,13 @@ function SegmentItem<T extends string>({
         <Icon
           name={option.iconName}
           size={14}
-          color={active ? ConstructoColors.primaria : ConstructoColors.textoSuave}
+          color={active ? activeColor : ConstructoColors.textoSuave}
         />
       ) : null}
       <Text
         style={[
           styles.segmentLabel,
-          active ? styles.segmentLabelActive : styles.segmentLabelInactive,
+          { color: active ? activeColor : ConstructoColors.textoSuave },
         ]}
         numberOfLines={1}
       >
@@ -96,7 +101,7 @@ function SegmentItem<T extends string>({
           <Text
             style={[
               styles.badgeText,
-              active ? styles.badgeTextActive : null,
+              active ? { color: activeColor } : null,
             ]}
           >
             {option.badgeCount}
@@ -115,10 +120,14 @@ export function BottomTabBar<T extends string>({
   tabs,
   activeTab,
   onSelectTab,
+  iconOnly = false,
+  activeColor,
 }: {
-  tabs: SegmentOption<T>[];
+  tabs: (SegmentOption<T> & { icon?: React.ReactNode })[];
   activeTab: T;
   onSelectTab: (tab: T) => void;
+  iconOnly?: boolean;
+  activeColor?: string;
 }) {
   return (
     <View style={styles.bottomBarContainer}>
@@ -129,6 +138,8 @@ export function BottomTabBar<T extends string>({
             key={tab.value}
             tab={tab}
             active={active}
+            iconOnly={iconOnly}
+            activeColor={activeColor}
             onPress={() => {
               if (!active) {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -145,10 +156,14 @@ export function BottomTabBar<T extends string>({
 function BottomTabButton<T extends string>({
   tab,
   active,
+  iconOnly,
+  activeColor,
   onPress,
 }: {
-  tab: SegmentOption<T>;
+  tab: SegmentOption<T> & { icon?: React.ReactNode };
   active: boolean;
+  iconOnly: boolean;
+  activeColor?: string;
   onPress: () => void;
 }) {
   return (
@@ -159,31 +174,42 @@ function BottomTabButton<T extends string>({
         pressed ? styles.tabButtonPressed : null,
       ]}
       accessibilityRole="tab"
+      accessibilityLabel={tab.label}
       accessibilityState={{ selected: active }}
     >
-      <View style={[styles.tabIconPill, active ? styles.tabIconPillActive : null]}>
-        {tab.iconName ? (
+      <View style={[
+        styles.tabIconPill,
+        iconOnly ? styles.tabIconOnly : null,
+        active && !iconOnly ? styles.tabIconPillActive : null,
+        active && !iconOnly && activeColor ? styles.tabIconPillNeutro : null,
+        iconOnly && tab.icon ? styles.tabAvatar : null,
+        iconOnly && tab.icon && active ? styles.tabAvatarActive : null,
+      ]}>
+        {tab.icon ?? (tab.iconName ? (
           <Icon
             name={tab.iconName}
-            size={18}
-            color={active ? ConstructoColors.primaria : ConstructoColors.textoSuave}
+            size={iconOnly ? 23 : 18}
+            color={active
+              ? activeColor ?? (iconOnly ? ConstructoColors.textoArdosia : ConstructoColors.textoArdosia)
+              : ConstructoColors.textoSuave}
           />
-        ) : null}
+        ) : null)}
         {tab.badgeCount !== undefined && tab.badgeCount > 0 ? (
           <View style={styles.tabBadge}>
             <Text style={styles.tabBadgeText}>{tab.badgeCount}</Text>
           </View>
         ) : null}
       </View>
-      <Text
+      {iconOnly ? null : <Text
         style={[
           styles.tabLabel,
           active ? styles.tabLabelActive : styles.tabLabelInactive,
+          active && activeColor ? { color: activeColor } : null,
         ]}
         numberOfLines={1}
       >
         {tab.label}
-      </Text>
+      </Text>}
     </Pressable>
   );
 }
@@ -221,12 +247,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  segmentLabelActive: {
-    color: ConstructoColors.primaria,
-  },
-  segmentLabelInactive: {
-    color: ConstructoColors.textoSuave,
-  },
   badgePill: {
     paddingHorizontal: 5,
     paddingVertical: 1,
@@ -234,16 +254,13 @@ const styles = StyleSheet.create({
     backgroundColor: ConstructoColors.borda,
   },
   badgePillActive: {
-    backgroundColor: ConstructoColors.primariaSuave,
+    backgroundColor: ConstructoColors.superficiePressionada,
   },
   badgeText: {
     fontSize: 10,
     fontWeight: '700',
     color: ConstructoColors.textoSuave,
     fontVariant: ['tabular-nums'],
-  },
-  badgeTextActive: {
-    color: ConstructoColors.primaria,
   },
   bottomBarContainer: {
     flexDirection: 'row',
@@ -272,15 +289,27 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tabIconPillActive: {
-    backgroundColor: ConstructoColors.primariaSuave,
+    backgroundColor: ConstructoColors.superficiePressionada,
   },
+  tabIconPillNeutro: { backgroundColor: ConstructoColors.bordaSutil },
+  tabIconOnly: {
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+  },
+  tabAvatar: {
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  tabAvatarActive: { borderColor: ConstructoColors.textoArdosia },
   tabLabel: {
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.1,
   },
   tabLabelActive: {
-    color: ConstructoColors.primaria,
+    color: ConstructoColors.textoArdosia,
     fontWeight: '700',
   },
   tabLabelInactive: {

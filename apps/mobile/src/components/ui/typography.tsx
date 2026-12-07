@@ -106,13 +106,13 @@ export function Typography({
 
     switch (color) {
       case 'strong':
-        base = { ...base, color: ConstructoColors.textoForte };
+        base = { ...base, color: ConstructoColors.textoArdosia };
         break;
       case 'muted':
         base = { ...base, color: ConstructoColors.textoSuave };
         break;
       case 'primary':
-        base = { ...base, color: ConstructoColors.primaria };
+        base = { ...base, color: ConstructoColors.textoArdosia };
         break;
       case 'accent':
         base = { ...base, color: ConstructoColors.destaque };
@@ -132,7 +132,7 @@ export function Typography({
           ...base,
           color:
             variant === 'display' || variant === 'titleLarge'
-              ? ConstructoColors.textoForte
+              ? ConstructoColors.textoArdosia
               : ConstructoColors.texto,
         };
         break;

@@ -7,7 +7,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { ConstructoColors, ConstructoRadius } from '../../constants/theme';
+import { ConstructoColors } from '../../constants/theme';
 
 export interface SkeletonProps {
   width?: number | `${number}%` | 'auto';
@@ -55,49 +55,57 @@ export function SkeletonLoader({
   );
 }
 
-/**
- * Esqueleto exato do Card do Feed para evitar salto de layout (zero CLS).
- */
 export function FeedCardSkeleton() {
   return (
-    <View style={styles.cardSkeleton}>
-      {/* Header do Autor */}
+    <View
+      style={styles.cardSkeleton}
+      accessible
+      accessibilityLabel="Carregando atualizações da obra"
+      accessibilityLiveRegion="polite"
+      accessibilityState={{ busy: true }}
+    >
       <View style={styles.headerLinha}>
-        <SkeletonLoader width={40} height={40} borderRadius={20} />
-        <View style={{ gap: 6, flex: 1 }}>
-          <SkeletonLoader width="60%" height={16} />
-          <SkeletonLoader width="35%" height={12} />
-        </View>
+        <SkeletonLoader width={34} height={34} borderRadius={17} />
+        <SkeletonLoader width={156} height={14} />
       </View>
 
-      {/* Mídia Hero */}
-      <SkeletonLoader width="100%" height={260} borderRadius={ConstructoRadius.card} />
+      <View style={styles.foto}>
+        <SkeletonLoader borderRadius={0} style={styles.preencherFoto} />
+      </View>
 
-      {/* Barra de Progresso Placeholder */}
-      <SkeletonLoader width="100%" height={8} borderRadius={4} />
+      <View style={styles.acoes}>
+        <SkeletonLoader width={22} height={20} />
+        <SkeletonLoader width={22} height={20} />
+        <SkeletonLoader width={80} height={13} style={styles.detalhes} />
+      </View>
 
-      {/* Legenda */}
-      <View style={{ gap: 8, marginTop: 4 }}>
-        <SkeletonLoader width="85%" height={16} />
-        <SkeletonLoader width="70%" height={14} />
+      <View style={styles.legenda}>
+        <SkeletonLoader width="85%" height={14} />
+        <SkeletonLoader width="55%" height={14} />
+        <SkeletonLoader width={96} height={12} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cardSkeleton: {
-    backgroundColor: ConstructoColors.superficie,
-    borderRadius: ConstructoRadius.card,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    padding: 16,
-    gap: 14,
-    marginBottom: 16,
-  },
+  cardSkeleton: { backgroundColor: ConstructoColors.superficie },
   headerLinha: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    gap: 10,
   },
+  foto: { width: '100%', aspectRatio: 4 / 3 },
+  preencherFoto: { height: '100%' },
+  acoes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 44,
+    paddingHorizontal: 18,
+    gap: 22,
+  },
+  detalhes: { marginLeft: 'auto' },
+  legenda: { paddingHorizontal: 14, gap: 7 },
 });

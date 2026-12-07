@@ -23,6 +23,14 @@ export interface PostagemFeedSocial {
   imagemUrl: string;
   dataExibicao: string; // Ex: "Hoje às 15:30" ou "14 Out 2026"
   timestampCaptura: number;
+  grupoCaptura?: string;
+  responsavel?: string;
+  responsavelEmail?: string;
+  legendaCliente?: string;
+  itemProtocoloId?: number | null;
+  motivoInvalidacao?: string | null;
+  validadoEm?: string | null;
+  validadoPor?: string | null;
   legenda: string;
   autorNome: string;
   autorCargo: string;

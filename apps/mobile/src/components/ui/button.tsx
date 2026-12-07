@@ -29,6 +29,8 @@ export interface ButtonProps {
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
+  accessibilityLabel?: string;
+  accessibilitySelected?: boolean;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -46,6 +48,8 @@ export function Button({
   fullWidth = false,
   style,
   textStyle,
+  accessibilityLabel,
+  accessibilitySelected,
 }: ButtonProps) {
   const scale = useSharedValue(1);
 
@@ -91,9 +95,9 @@ export function Button({
       case 'primary':
         base = {
           ...base,
-          backgroundColor: disabled ? ConstructoColors.borda : ConstructoColors.primaria,
+          backgroundColor: disabled ? ConstructoColors.borda : ConstructoColors.textoArdosia,
           borderWidth: 1,
-          borderColor: disabled ? ConstructoColors.borda : ConstructoColors.primariaHover,
+          borderColor: disabled ? ConstructoColors.borda : ConstructoColors.textoArdosia,
         };
         break;
       case 'destaque':
@@ -123,7 +127,7 @@ export function Button({
       case 'outline':
         base = {
           ...base,
-          backgroundColor: ConstructoColors.primariaSuave,
+          backgroundColor: ConstructoColors.superficiePressionada,
           borderWidth: 1,
           borderColor: disabled ? ConstructoColors.borda : ConstructoColors.bordaFoco,
         };
@@ -148,10 +152,10 @@ export function Button({
       case 'danger':
         return ConstructoColors.erro;
       case 'outline':
-        return ConstructoColors.primaria;
+        return ConstructoColors.textoArdosia;
       case 'secondary':
       case 'ghost':
-        return ConstructoColors.textoForte;
+        return ConstructoColors.textoArdosia;
     }
   };
 
@@ -167,6 +171,9 @@ export function Button({
 
   return (
     <AnimatedPressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? 'button' : undefined}
+      accessibilityState={accessibilitySelected === undefined ? undefined : { selected: accessibilitySelected }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
@@ -179,9 +186,9 @@ export function Button({
         <>
           {icon}
           {iconName ? <Icon name={iconName} size={iconSize} color={iconColor} /> : null}
-          <Text style={[getTextStyle(), textStyle]} numberOfLines={1}>
-            {label}
-          </Text>
+          {label ? (
+            <Text style={[getTextStyle(), textStyle]} numberOfLines={1}>{label}</Text>
+          ) : null}
           {rightIconName ? (
             <Icon name={rightIconName} size={iconSize} color={iconColor} />
           ) : null}

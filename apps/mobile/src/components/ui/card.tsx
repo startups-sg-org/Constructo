@@ -25,6 +25,8 @@ export interface CardProps {
   padding?: number;
   elevated?: boolean;
   subtle?: boolean;
+  accessibilityLabel?: string;
+  expanded?: boolean;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -37,6 +39,8 @@ export function Card({
   padding = 16,
   elevated = true,
   subtle = false,
+  accessibilityLabel,
+  expanded,
 }: CardProps) {
   const scale = useSharedValue(1);
 
@@ -66,7 +70,7 @@ export function Card({
       : ConstructoColors.superficie,
     borderRadius: ConstructoRadius.card,
     borderWidth: 1,
-    borderColor: selected ? ConstructoColors.primaria : ConstructoColors.borda,
+    borderColor: selected ? ConstructoColors.textoArdosia : ConstructoColors.borda,
     padding,
     ...(elevated && !subtle ? ConstructoShadows.card : {}),
   };
@@ -74,6 +78,9 @@ export function Card({
   if (onPress) {
     return (
       <AnimatedPressable
+        accessibilityRole={accessibilityLabel || expanded !== undefined ? 'button' : undefined}
+        accessibilityLabel={accessibilityLabel}
+        aria-expanded={expanded}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
@@ -84,5 +91,5 @@ export function Card({
     );
   }
 
-  return <View style={[containerStyle, style]}>{children}</View>;
+  return <View style={[containerStyle, style]} accessibilityLabel={accessibilityLabel}>{children}</View>;
 }

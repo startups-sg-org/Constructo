@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -6,354 +6,267 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import {
-  Badge,
-  BottomSheet,
-  Button,
-  Card,
-  FeedCardSkeleton,
-  Icon,
-  Input,
-  Typography,
-} from '../../components/ui';
+import { BottomSheet, Button, FeedCardSkeleton, Icon, Input, Typography } from '../../components/ui';
 import { ConstructoColors } from '../../constants/theme';
-import { PostagemFeedSocial } from '../../types/feed';
-import { ProgressoEmpreendimento } from '../../types/obras';
+import type { PostagemFeedSocial } from '../../types/feed';
+import type { ProgressoEmpreendimento } from '../../types/obras';
+import { formatarDataAmigavel } from '../feed/feed.adapter';
+import { ComentariosFeed } from './comentarios-feed';
 import { CardResumoObra } from './card-resumo-obra';
-import { PostFeedCard } from './post-feed-card';
+import { fotoDemo } from './foto-demo';
 import { ImageLightbox } from './image-lightbox';
+import { useInteracoesFeed } from './interacoes-feed';
+import { PostFeedCard } from './post-feed-card';
 
-export interface FeedListaProps {
+interface FeedListaProps {
   posts: PostagemFeedSocial[];
+  conta?: string;
+  nomeUsuario: string;
+  obraId?: number;
   nomeObra: string;
-  enderecoObra?: string | null;
-  unidadeCliente?: string;
   progressoGlobal?: ProgressoEmpreendimento | null;
-  etapaFiltroInicial?: string | null;
   carregando: boolean;
+  erro: boolean;
+  etapaInicialId?: number | null;
+  conteudoDemo?: boolean;
+  onVoltarCronograma?: () => void;
   onRefresh: () => Promise<void>;
 }
 
+const DESTAQUE = ConstructoColors.textoArdosia;
+const ESTADOS_VALIDACAO = {
+  PENDENTE: 'Em análise',
+  INVALIDA: 'Registro reprovado',
+  VALIDA: 'Validado',
+};
+
 export function FeedLista({
   posts,
+  conta,
+  nomeUsuario,
+  obraId,
   nomeObra,
-  enderecoObra,
-  unidadeCliente,
   progressoGlobal,
-  etapaFiltroInicial = null,
   carregando,
+  erro,
+  etapaInicialId = null,
+  conteudoDemo = false,
+  onVoltarCronograma,
   onRefresh,
 }: FeedListaProps) {
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<{ url: string; caption?: string } | null>(null);
-  const [postDetalhe, setPostDetalhe] = useState<PostagemFeedSocial | null>(null);
-  const [etapaSelecionada, setEtapaSelecionada] = useState<string>(etapaFiltroInicial || 'TODAS');
-  const [busca, setBusca] = useState<string>('');
+  const lista = useRef<FlatList<PostagemFeedSocial[]>>(null);
+  const [imagem, setImagem] = useState<PostagemFeedSocial | null>(null);
+  const [detalhe, setDetalhe] = useState<PostagemFeedSocial | null>(null);
+  const [publicacaoComentarios, setPublicacaoComentarios] = useState<{ id: string; post: PostagemFeedSocial } | null>(null);
+  const [rascunho, setRascunho] = useState('');
+  const { interacoes, erro: erroInteracoes, alternarCurtida, adicionarComentario } =
+    useInteracoesFeed(conta, obraId);
+  const comentarios = publicacaoComentarios
+    ? interacoes?.[publicacaoComentarios.id]?.comentarios ?? [] : [];
+  const [leituras, setLeituras] = useState<ReadonlySet<number>>(() => new Set());
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [etapa, setEtapa] = useState<number | null>(etapaInicialId);
+  const filtroAtivo = Boolean(busca.trim()) || etapa !== null;
+  const etapas = useMemo(() => [...new Map(posts.map((post) => [post.etapa.id, post.etapa])).values()], [posts]);
 
-  const etapasUnicas = useMemo(() => {
-    const nomes = Array.from(new Set(posts.map((p) => p.etapa.nome)));
-    return ['TODAS', ...nomes];
-  }, [posts]);
+  const publicacoes = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const grupos = new Map<string, PostagemFeedSocial[]>();
+    const ordenados = [...posts].sort((a, b) => b.timestampCaptura - a.timestampCaptura || b.id - a.id);
 
-  const postsFiltrados = useMemo(() => {
-    return posts.filter((post) => {
-      const matchEtapa =
-        etapaSelecionada === 'TODAS' || post.etapa.nome === etapaSelecionada;
-      const termo = busca.trim().toLowerCase();
-      const matchBusca =
-        !termo ||
-        post.legenda.toLowerCase().includes(termo) ||
-        post.marcoNome.toLowerCase().includes(termo) ||
-        post.localNome.toLowerCase().includes(termo) ||
-        post.autorNome.toLowerCase().includes(termo);
-      return matchEtapa && matchBusca;
-    });
-  }, [posts, etapaSelecionada, busca]);
+    for (const post of ordenados) {
+      if (etapa !== null && post.etapa.id !== etapa) continue;
+      const pesquisavel = [post.legenda, post.marcoNome, post.localNome, post.autorNome, post.etapa.nome];
+      if (termo && !pesquisavel.some((texto) => texto.toLocaleLowerCase('pt-BR').includes(termo))) continue;
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
+      // Uma evidência tem um arquivo. Só reunir fotos da mesma captura e contexto.
+      const chave = post.grupoCaptura ?? String(post.id);
+      const grupo = grupos.get(chave);
+      if (grupo) grupo.push(post);
+      else grupos.set(chave, [post]);
     }
-  };
+    return [...grupos.values()];
+  }, [posts, etapa, busca]);
 
-  if (carregando && posts.length === 0) {
-    return (
-      <View style={styles.loadingContainer}>
-        <FeedCardSkeleton />
-        <FeedCardSkeleton />
-      </View>
-    );
+  function fecharFiltros() {
+    setFiltrosAbertos(false);
+    lista.current?.scrollToOffset({ offset: 0, animated: false });
+  }
+
+  function limparFiltros() {
+    setBusca('');
+    setEtapa(null);
+  }
+
+  function publicarComentario() {
+    const texto = rascunho.trim();
+    if (!publicacaoComentarios || !texto || !interacoes) return;
+    adicionarComentario(publicacaoComentarios.id, texto);
+    setRascunho('');
   }
 
   return (
-    <>
+    <View style={styles.feed}>
       <FlatList
-        data={postsFiltrados}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.listContent}
+        ref={lista}
+        data={publicacoes}
+        keyExtractor={([post]) => post.grupoCaptura ?? String(post.id)}
+        contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={ConstructoColors.primaria}
-            colors={[ConstructoColors.primaria]}
-          />
+          <RefreshControl refreshing={carregando && posts.length > 0}
+            onRefresh={onRefresh} tintColor={DESTAQUE} colors={[DESTAQUE]} />
         }
         ListHeaderComponent={
-          <View style={styles.headerWrapper}>
-            <CardResumoObra
-              nomeObra={nomeObra}
-              enderecoObra={enderecoObra}
-              unidadeCliente={unidadeCliente}
-              progressoGlobal={progressoGlobal}
-              totalEvidencias={posts.length}
-            />
-
-            {/* Barra de Busca e Filtro por Etapa */}
-            <Card padding={12} style={styles.filterCard}>
-              <Input
-                leftIcon="search"
-                placeholder="Buscar por etapa, unidade, laje ou engenheiro..."
-                value={busca}
-                onChangeText={setBusca}
-                rightIcon={busca ? 'close' : undefined}
-                onRightIconPress={() => setBusca('')}
-              />
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.pillsRow}
-              >
-                {etapasUnicas.map((nomeEtapa) => {
-                  const ativo = etapaSelecionada === nomeEtapa;
-                  return (
-                    <Button
-                      key={nomeEtapa}
-                      label={nomeEtapa === 'TODAS' ? `Todas (${posts.length})` : nomeEtapa}
-                      variant={ativo ? 'primary' : 'secondary'}
-                      size="sm"
-                      onPress={() => setEtapaSelecionada(nomeEtapa)}
-                    />
-                  );
-                })}
-              </ScrollView>
-            </Card>
-
-            <View style={styles.feedSectionTitle}>
-              <Typography variant="titleSmall" color="strong">
-                Diário Técnico da Minha Obra
-              </Typography>
-              <Badge
-                label={`${postsFiltrados.length} atualizações`}
-                variant="neutro"
-                size="sm"
-              />
+          <View style={styles.cabecalho}>
+            {onVoltarCronograma ? (
+              <Button label="Voltar ao cronograma" iconName="chevron-left" variant="ghost"
+                textStyle={styles.ardosia} style={styles.voltarCronograma} onPress={onVoltarCronograma} />
+            ) : null}
+            <View style={styles.resumo}>
+              <CardResumoObra nomeObra={nomeObra} progressoGlobal={progressoGlobal}
+                atualizando={carregando} />
+              <Button label={filtroAtivo ? 'Filtros ativos' : 'Filtros'} iconName="filter"
+                variant="ghost" textStyle={styles.ardosia} onPress={() => setFiltrosAbertos(true)} />
             </View>
+            {conteudoDemo ? (
+              <View style={styles.notaDemo}>
+                <Icon name="info" size={13} color={ConstructoColors.azulTecnico} />
+                <Typography variant="caption" style={styles.textoDemo}>Publicações e fotos de demonstração</Typography>
+              </View>
+            ) : null}
+            {erro && posts.length > 0 ? (
+              <View style={styles.aviso} accessibilityLiveRegion="polite">
+                <Typography color="muted">Não foi possível atualizar. Publicações disponíveis abaixo.</Typography>
+                <Button label="Tentar novamente" variant="ghost" onPress={onRefresh} disabled={carregando} />
+              </View>
+            ) : null}
+            {erroInteracoes ? (
+              <Typography variant="caption" color="danger" accessibilityLiveRegion="polite">
+                Não foi possível salvar as interações neste dispositivo.
+              </Typography>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
-          <Card style={styles.emptyCard}>
-            <Icon name="layers" size={28} color={ConstructoColors.primaria} />
-            <Typography variant="titleMedium" color="strong">
-              Nenhuma evidência para este filtro
-            </Typography>
-            <Typography variant="body" color="muted">
-              Limpe a busca ou selecione &quot;Todas&quot; para visualizar todos os avanços registrados pela engenharia.
-            </Typography>
-            {(etapaSelecionada !== 'TODAS' || busca) ? (
-              <Button
-                label="Limpar Filtros"
-                variant="outline"
-                size="sm"
-                onPress={() => {
-                  setEtapaSelecionada('TODAS');
-                  setBusca('');
-                }}
-              />
-            ) : null}
-          </Card>
+          carregando && !posts.length ? (
+            <FeedCardSkeleton />
+          ) : (
+            <View style={styles.aviso} accessibilityLiveRegion="polite">
+              <Typography variant="titleMedium" style={styles.ardosia}>
+                {erro && !posts.length ? 'Não foi possível carregar o feed'
+                  : filtroAtivo ? 'Nenhuma atualização encontrada' : 'Nenhuma atualização publicada'}
+              </Typography>
+              {erro && !posts.length ? (
+                <Button label="Tentar novamente" variant="secondary" onPress={onRefresh} />
+              ) : filtroAtivo ? (
+                <Button label="Limpar filtros" variant="secondary" onPress={limparFiltros} />
+              ) : (
+                <Typography color="muted">As fotos e novidades da obra vão aparecer aqui.</Typography>
+              )}
+            </View>
+          )
         }
-        renderItem={({ item, index }) => (
-          <Animated.View
-            entering={FadeInDown.delay(Math.min(index, 6) * 35).duration(200)}
-          >
+        renderItem={({ item }) => {
+          const id = String(item[item.length - 1].evidenciaId);
+          const interacao = interacoes?.[id];
+          return (
             <PostFeedCard
-              post={item}
-              index={index}
-              onImagePress={(url) =>
-                setSelectedImage({ url, caption: `${item.marcoNome} — ${item.legenda}` })
-              }
-              onDetalhesPress={(p) => setPostDetalhe(p)}
+              registros={item}
+              obra={nomeObra}
+              curtido={Boolean(interacao?.curtido)}
+              totalComentarios={interacao?.comentarios?.length ?? 0}
+              interacaoDisponivel={Boolean(interacoes)}
+              leituras={leituras}
+              onCurtir={() => alternarCurtida(id)}
+              onComentarios={() => {
+                setRascunho('');
+                setPublicacaoComentarios({ id, post: item[0] });
+              }}
+              onConfirmar={(idEvidencia) => setLeituras((anteriores) => new Set(anteriores).add(idEvidencia))}
+              onImagePress={setImagem}
+              onDetalhesPress={setDetalhe}
             />
-          </Animated.View>
-        )}
+          );
+        }}
       />
 
-      {/* Lightbox Imersivo em Tela Cheia */}
-      <ImageLightbox
-        visible={Boolean(selectedImage)}
-        imageUrl={selectedImage?.url || null}
-        caption={selectedImage?.caption}
-        onClose={() => setSelectedImage(null)}
-      />
-
-      {/* Bottom Sheet de Ficha Técnica do Marco */}
-      <BottomSheet
-        visible={Boolean(postDetalhe)}
-        onClose={() => setPostDetalhe(null)}
-        title={postDetalhe?.marcoNome || 'Ficha Técnica do Marco'}
-        subtitle={`Registro #${postDetalhe?.evidenciaId || ''} • Protocolo de Qualidade Constructo`}
-      >
-        {postDetalhe ? (
-          <View style={styles.sheetDetailBody}>
-            <View style={styles.sheetBadgeRow}>
-              <Badge
-                label={postDetalhe.badge.texto}
-                variant="destaque"
-                size="md"
-                iconName="bolt"
-              />
-              <Badge
-                label="Protocolo Cumprido"
-                variant="sucesso"
-                size="md"
-                iconName="check-circle"
-              />
-            </View>
-
-            <Card subtle padding={14} style={{ gap: 10 }}>
-              <View style={styles.sheetMetaRow}>
-                <Typography variant="label" color="muted">
-                  MACROETAPA
-                </Typography>
-                <Typography variant="bodyStrong" color="strong">
-                  {postDetalhe.etapa.nome}
-                </Typography>
-              </View>
-              <View style={styles.sheetMetaRow}>
-                <Typography variant="label" color="muted">
-                  LOCALIZAÇÃO FÍSICA
-                </Typography>
-                <Typography variant="bodyStrong" color="strong">
-                  {postDetalhe.localNome}
-                </Typography>
-              </View>
-              <View style={styles.sheetMetaRow}>
-                <Typography variant="label" color="muted">
-                  ENGENHEIRO RESPONSÁVEL
-                </Typography>
-                <Typography variant="bodyStrong" color="primary">
-                  {postDetalhe.autorNome} ({postDetalhe.autorCrea})
-                </Typography>
-              </View>
-              <View style={styles.sheetMetaRow}>
-                <Typography variant="label" color="muted">
-                  PROGRESSO ACUMULADO APÓS ENTREGA
-                </Typography>
-                <Typography variant="mono" color="strong">
-                  {postDetalhe.impactoProgresso.progressoAnterior}% → {postDetalhe.impactoProgresso.progressoAcumuladoAteAqui}%
-                </Typography>
-              </View>
-            </Card>
-
-            <View style={{ gap: 6 }}>
-              <Typography variant="label" color="muted">
-                PARECER TÉCNICO DA VISTORIA
-              </Typography>
-              <Typography variant="body" color="default">
-                {postDetalhe.legenda}
-              </Typography>
-            </View>
-
-            <View style={{ gap: 6 }}>
-              <Typography variant="label" color="muted">
-                CHECKLIST DE AUDITORIA ATENDIDO
-              </Typography>
-              <Card subtle padding={12} style={{ gap: 8 }}>
-                <View style={styles.checkItemRow}>
-                  <Icon name="check-circle" size={15} color={ConstructoColors.sucesso} />
-                  <Typography variant="caption" color="strong">
-                    Conformidade geométrica e locação conferida em projeto executivo
-                  </Typography>
-                </View>
-                <View style={styles.checkItemRow}>
-                  <Icon name="check-circle" size={15} color={ConstructoColors.sucesso} />
-                  <Typography variant="caption" color="strong">
-                    Registro fotográfico georreferenciado e validado pela supervisão
-                  </Typography>
-                </View>
-              </Card>
-            </View>
-
-            <Button
-              label="Fechar Ficha Técnica"
-              variant="primary"
-              size="md"
-              fullWidth
-              onPress={() => setPostDetalhe(null)}
-            />
+      <BottomSheet visible={filtrosAbertos} onClose={fecharFiltros} title="Filtrar atualizações">
+        <View style={styles.filtros}>
+          <Input label="Buscar" placeholder="Marco, local ou responsável" leftIcon="search"
+            focusColor={DESTAQUE} cursorColor={DESTAQUE} value={busca} onChangeText={setBusca} />
+          {etapas.length ? (
+            <>
+              <Typography variant="bodyStrong" style={styles.ardosia}>Etapa</Typography>
+              <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pilulas}>
+                {[null, ...etapas].map((opcao) => (
+                  <Button key={opcao?.id ?? 'todas'} label={opcao?.nome ?? 'Todas'}
+                    variant={etapa === (opcao?.id ?? null) ? 'primary' : 'secondary'}
+                    style={etapa === (opcao?.id ?? null) ? styles.botaoDestaque : undefined}
+                    size="sm" onPress={() => setEtapa(opcao?.id ?? null)} />
+                ))}
+              </ScrollView>
+            </>
+          ) : null}
+          <View style={styles.acoesFiltro}>
+            {filtroAtivo ? <Button label="Limpar" variant="ghost" onPress={limparFiltros} /> : null}
+            <Button label="Ver publicações" style={styles.botaoDestaque} onPress={fecharFiltros} />
           </View>
+        </View>
+      </BottomSheet>
+
+      <ImageLightbox visible={Boolean(imagem)} imageUrl={imagem?.imagemUrl ?? null}
+        imagemLocal={imagem ? fotoDemo(imagem) : undefined}
+        caption={imagem?.marcoNome} onClose={() => setImagem(null)} />
+
+      <ComentariosFeed post={publicacaoComentarios?.post ?? null} obra={nomeObra}
+        nomeUsuario={nomeUsuario} email={conta} comentarios={comentarios} texto={rascunho}
+        habilitado={Boolean(interacoes)} erro={erroInteracoes} onTexto={setRascunho}
+        onPublicar={publicarComentario} onClose={() => setPublicacaoComentarios(null)} />
+
+      <BottomSheet visible={Boolean(detalhe)} title={detalhe?.marcoNome || 'Detalhes da atualização'}
+        subtitle={detalhe ? `Evidência #${detalhe.evidenciaId} · ${detalhe.dataExibicao}` : undefined}
+        onClose={() => setDetalhe(null)}>
+        {detalhe ? (
+          <ScrollView contentContainerStyle={styles.detalhes}>
+            {[
+              ['Etapa', detalhe.etapa.nome],
+              ['Local', detalhe.localNome],
+              ['Responsável', detalhe.responsavel],
+              ['Item do protocolo', detalhe.itemProtocoloId != null ? `#${detalhe.itemProtocoloId}` : null],
+              ['Validação', ESTADOS_VALIDACAO[detalhe.statusValidacao]],
+              ['Validado por', detalhe.validadoPor],
+              ['Data da validação', detalhe.validadoEm ? formatarDataAmigavel(detalhe.validadoEm) : null],
+              ['Motivo da reprovação', detalhe.statusValidacao === 'INVALIDA' ? detalhe.motivoInvalidacao : null],
+              ['Descrição do registro', detalhe.legenda],
+            ].map(([rotulo, valor]) => valor ? (
+              <View key={rotulo} style={styles.dado}>
+                <Typography variant="caption" color="muted">{rotulo}</Typography>
+                <Typography style={styles.ardosia}>{valor}</Typography>
+              </View>
+            ) : null)}
+          </ScrollView>
         ) : null}
       </BottomSheet>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  listContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  loadingContainer: {
-    padding: 16,
-  },
-  headerWrapper: {
-    gap: 12,
-    marginBottom: 12,
-  },
-  filterCard: {
-    gap: 10,
-  },
-  pillsRow: {
-    gap: 8,
-    paddingTop: 2,
-  },
-  feedSectionTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  emptyCard: {
-    gap: 10,
-    alignItems: 'flex-start',
-    paddingVertical: 24,
-    marginTop: 8,
-  },
-  sheetDetailBody: {
-    gap: 14,
-    paddingBottom: 12,
-  },
-  sheetBadgeRow: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  sheetMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  checkItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
+  feed: { flex: 1, backgroundColor: ConstructoColors.superficie },
+  conteudo: { flexGrow: 1, paddingBottom: 16 },
+  cabecalho: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4, gap: 8 },
+  resumo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  notaDemo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -5, marginBottom: 3 },
+  textoDemo: { color: ConstructoColors.azulTecnico },
+  ardosia: { color: DESTAQUE },
+  voltarCronograma: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  botaoDestaque: { backgroundColor: DESTAQUE, borderColor: DESTAQUE },
+  aviso: { gap: 8, padding: 16, alignItems: 'flex-start' },
+  filtros: { gap: 12 },
+  pilulas: { gap: 8, paddingVertical: 2 },
+  acoesFiltro: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
+  detalhes: { gap: 10, paddingBottom: 8 },
+  dado: { gap: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ConstructoColors.borda, paddingBottom: 8 },
 });

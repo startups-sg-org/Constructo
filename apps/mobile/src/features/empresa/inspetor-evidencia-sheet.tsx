@@ -146,8 +146,8 @@ export function InspetorEvidenciaSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={`Evidência Técnica #${evidencia.id}`}
-      subtitle={`Item ${indiceAtual + 1} de ${totalEvidencias} • Auditoria de Qualidade`}
+      title={`Evidência #${evidencia.id}`}
+      subtitle={`Item ${indiceAtual + 1} de ${totalEvidencias}`}
     >
       <ScrollView
         showsVerticalScrollIndicator={false}

@@ -2,19 +2,18 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
-  Badge,
   Button,
   Card,
-  ConstructoLogo,
   Icon,
   Input,
   SegmentedControl,
@@ -22,7 +21,36 @@ import {
 } from '../components/ui';
 import { ConstructoColors, ConstructoRadius } from '../constants/theme';
 import { useAuth } from '../context/auth-context';
-import { PapelUsuario } from '../types/auth';
+import type { PapelUsuario } from '../types/auth';
+
+const perfisDemo = [
+  {
+    nome: 'Rafael Nogueira',
+    perfil: 'Engenharia',
+    email: 'demo.gestor1@example.com',
+    foto: require('../../assets/login/demo-rafael.webp'),
+  },
+  {
+    nome: 'Beatriz Lima',
+    perfil: 'Comprador',
+    email: 'demo.comprador2@example.com',
+    foto: require('../../assets/login/demo-beatriz.webp'),
+  },
+  {
+    nome: 'Marina Albuquerque',
+    perfil: 'Administração',
+    email: 'demo.admin@example.com',
+    foto: require('../../assets/login/demo-marina.webp'),
+  },
+];
+
+const loginAccent = ConstructoColors.textoArdosia;
+const loginInputColors = {
+  focusColor: loginAccent,
+  cursorColor: loginAccent,
+  selectionColor: loginAccent,
+  style: { color: loginAccent },
+};
 
 type ModoAutenticacao = 'login' | 'cadastro';
 
@@ -58,7 +86,7 @@ export default function LoginScreen() {
 
     if (modo === 'login') {
       if (!email.trim() || !senha) {
-        setMensagemErro('Informe seu e-mail corporativo e sua senha de acesso.');
+        setMensagemErro('Informe seu e-mail e sua senha.');
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         return;
       }
@@ -83,7 +111,7 @@ export default function LoginScreen() {
 
     // Fluxo de Cadastro Corporativo
     if (!nome.trim() || !email.trim() || senha.length < 6) {
-      setMensagemErro('Preencha nome, e-mail corporativo válido e senha com no mínimo 6 dígitos.');
+      setMensagemErro('Informe seu nome, e-mail e uma senha com pelo menos 6 caracteres.');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -113,6 +141,12 @@ export default function LoginScreen() {
     }
   };
 
+  const alternarModo = () => {
+    setModo(modo === 'login' ? 'cadastro' : 'login');
+    setMensagemErro(null);
+    setMostrarDiretorio(false);
+  };
+
   const entrarComCredencialDiretorio = async (
     emailAlvo: string,
     senhaPadrao: string = 'Demo@123'
@@ -138,49 +172,53 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardView}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.screen}
+    >
+      <StatusBar barStyle="light-content" />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Cabeçalho Institucional de Prestígio */}
-          <View style={styles.brandHeader}>
-            <View style={styles.topStatusRow}>
-              <ConstructoLogo
-                size="md"
-                subtitle="PLATAFORMA INTEGRADA DE OBRAS & TRANSPARÊNCIA"
-              />
-              <Badge label="Versão 1.0.0 Oficial" variant="esmeralda" size="sm" dot />
+        <View style={styles.hero}>
+          <Image
+            source={require('../../assets/login/building.webp')}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition="top center"
+            accessible={false}
+          />
+          <View style={styles.photoOverlay} />
+          <SafeAreaView edges={['top', 'left', 'right']} style={styles.heroContent}>
+            <View style={styles.brand}>
+              <View style={styles.markBackground}>
+                <Image
+                  source={require('../../assets/login/constructo-mark.svg')}
+                  style={styles.mark}
+                  contentFit="contain"
+                  accessible={false}
+                />
+              </View>
+              <Typography variant="titleMedium" color="inverted">Constructo</Typography>
             </View>
-
-            <Typography variant="body" color="muted">
-              Software de gestão técnica de canteiro, auditoria fotográfica com ART e transparência imobiliária para compradores.
+            <Typography accessibilityRole="header" variant="display" color="inverted" style={styles.headline}>
+              {'Acompanhe\nsua obra'}
             </Typography>
-          </View>
+          </SafeAreaView>
+        </View>
 
-          {/* Card Principal de Autenticação */}
-          <Card style={styles.formCard}>
-            <SegmentedControl
-              options={[
-                { value: 'login', label: 'Acesso Corporativo', iconName: 'shield-check' },
-                { value: 'cadastro', label: 'Cadastrar Novo', iconName: 'user' },
-              ]}
-              value={modo}
-              onChange={(novoModo) => {
-                setModo(novoModo);
-                setMensagemErro(null);
-              }}
-            />
+        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.panel}>
+          <View style={styles.form}>
+            <Typography accessibilityRole="header" variant="titleLarge" style={styles.accentText}>
+              {modo === 'login' ? 'Entrar na sua conta' : 'Criar sua conta'}
+            </Typography>
 
             {mensagemErro ? (
-              <View style={styles.erroBox}>
+              <View style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 <Icon name="alert-circle" size={16} color={ConstructoColors.erro} />
-                <Typography variant="caption" color="danger" style={{ flex: 1 }}>
+                <Typography variant="caption" color="danger" style={styles.errorText}>
                   {mensagemErro}
                 </Typography>
               </View>
@@ -190,14 +228,16 @@ export default function LoginScreen() {
               <>
                 <View style={styles.rowInputs}>
                   <Input
-                    label="NOME"
+                    {...loginInputColors}
+                    label="Nome"
                     placeholder="Ex: Rafael"
                     value={nome}
                     onChangeText={setNome}
                     containerStyle={{ flex: 1 }}
                   />
                   <Input
-                    label="SOBRENOME"
+                    {...loginInputColors}
+                    label="Sobrenome"
                     placeholder="Ex: Nogueira"
                     value={sobrenome}
                     onChangeText={setSobrenome}
@@ -207,6 +247,7 @@ export default function LoginScreen() {
 
                 <View style={styles.rowInputs}>
                   <Input
+                    {...loginInputColors}
                     label="CPF"
                     placeholder="000.000.000-00"
                     keyboardType="numeric"
@@ -215,7 +256,8 @@ export default function LoginScreen() {
                     containerStyle={{ flex: 1 }}
                   />
                   <Input
-                    label="TELEFONE / WHATSAPP"
+                    {...loginInputColors}
+                    label="Telefone"
                     placeholder="(63) 99999-0000"
                     keyboardType="phone-pad"
                     value={telefone}
@@ -226,13 +268,14 @@ export default function LoginScreen() {
 
                 <View style={{ gap: 6 }}>
                   <Typography variant="label" color="muted">
-                    PERFIL DE ACESSO
+                    Perfil de acesso
                   </Typography>
                   <SegmentedControl
                     options={[
                       { value: 'GESTOR', label: 'Engenharia (Campo)' },
                       { value: 'COMPRADOR', label: 'Comprador (Imóvel)' },
                     ]}
+                    activeColor={loginAccent}
                     value={papelCadastro}
                     onChange={setPapelCadastro}
                   />
@@ -241,267 +284,203 @@ export default function LoginScreen() {
             ) : null}
 
             <Input
-              label="E-MAIL CORPORATIVO"
-              placeholder="engenheiro@construtora.com.br"
+              {...loginInputColors}
+              label="E-mail"
+              placeholder="voce@exemplo.com"
               leftIcon="user"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              autoComplete="email"
               value={email}
               onChangeText={setEmail}
             />
 
             <Input
-              label="SENHA DE ACESSO"
-              placeholder="Digite sua senha de segurança"
+              {...loginInputColors}
+              label="Senha"
+              placeholder="Digite sua senha"
               leftIcon="shield-check"
               secureTextEntry
+              autoComplete={modo === 'login' ? 'current-password' : 'new-password'}
+              returnKeyType="go"
+              onSubmitEditing={() => {
+                if (!carregando) void handleSubmeter();
+              }}
               value={senha}
               onChangeText={setSenha}
             />
 
             <Button
-              label={
-                carregando
-                  ? 'Validando autenticação...'
-                  : modo === 'login'
-                    ? 'Entrar no Sistema'
-                    : 'Concluir Cadastro & Entrar'
-              }
-              iconName="arrow-up-right"
-              variant="primary"
+              label={modo === 'login' ? 'Entrar' : 'Criar conta'}
+              rightIconName="arrow-up-right"
               size="lg"
               fullWidth
+              style={carregando ? undefined : styles.submit}
               loading={carregando}
               disabled={carregando}
               onPress={handleSubmeter}
             />
-          </Card>
 
-          {/* Diretório Corporativo Autorizado (Acesso Rápido para Auditoria e Demonstração Executiva) */}
-          <View style={styles.diretorioContainer}>
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                setMostrarDiretorio((prev) => !prev);
-              }}
-              style={styles.diretorioToggle}
-              accessibilityRole="button"
-            >
-              <View style={styles.diretorioToggleLeft}>
-                <Icon name="building" size={14} color={ConstructoColors.primaria} />
-                <Typography variant="label" color="primary">
-                  DIRETÓRIO CORPORATIVO AUTORIZADO
-                </Typography>
-              </View>
-              <Icon
-                name={mostrarDiretorio ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color={ConstructoColors.primaria}
+            <View style={styles.accountLinks}>
+              <Button
+                label={modo === 'login' ? 'Criar conta' : 'Já tenho conta'}
+                variant="ghost"
+                textStyle={styles.accentText}
+                onPress={alternarModo}
+                disabled={carregando}
               />
-            </Pressable>
+              {modo === 'login' ? (
+                <Button
+                  label="Acesso de demonstração"
+                  variant="ghost"
+                  textStyle={styles.demoLabel}
+                  icon={
+                    <Icon
+                      name={mostrarDiretorio ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color={ConstructoColors.textoSuave}
+                    />
+                  }
+                  onPress={() => setMostrarDiretorio(!mostrarDiretorio)}
+                  disabled={carregando}
+                />
+              ) : null}
+            </View>
 
-            {mostrarDiretorio ? (
-              <Card subtle style={styles.diretorioContent}>
-                <Typography variant="caption" color="muted">
-                  Selecione uma credencial autorizada para auditoria de canteiro ou acompanhamento do imóvel:
-                </Typography>
-
-                <View style={styles.personaList}>
+            {modo === 'login' && mostrarDiretorio ? (
+              <View style={styles.demoList}>
+                {perfisDemo.map(({ nome, perfil, email, foto }) => (
                   <Card
+                    key={email}
                     padding={12}
-                    onPress={() => entrarComCredencialDiretorio('demo.gestor1@example.com')}
-                    style={styles.personaCard}
+                    style={styles.demoCard}
+                    onPress={carregando ? undefined : () => entrarComCredencialDiretorio(email)}
                   >
-                    <View style={styles.personaIconBox}>
-                      <Icon name="building" size={18} color={ConstructoColors.primaria} />
+                    <View style={styles.demoIdentity}>
+                      <Typography variant="bodyStrong" style={styles.accentText}>{nome}</Typography>
+                      <Typography variant="caption" color="muted">{perfil}</Typography>
                     </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={styles.personaTitleRow}>
-                        <Typography variant="bodyStrong" color="strong">
-                          Eng. Rafael Nogueira
-                        </Typography>
-                        <Badge label="ENGENHARIA" variant="esmeralda" size="sm" />
-                      </View>
-                      <Typography variant="caption" color="muted">
-                        CREA-SP 5062491-D • Auditoria de campo, diário de obra e cronograma
-                      </Typography>
-                    </View>
-                    <Icon name="chevron-right" size={16} color={ConstructoColors.textoSuave} />
+                    <Image source={foto} style={styles.demoAvatar} contentFit="cover" accessible={false} />
                   </Card>
-
-                  <Card
-                    padding={12}
-                    onPress={() => entrarComCredencialDiretorio('demo.comprador2@example.com')}
-                    style={styles.personaCard}
-                  >
-                    <View
-                      style={[
-                        styles.personaIconBox,
-                        { backgroundColor: '#FFEDD5', borderColor: '#FED7AA' },
-                      ]}
-                    >
-                      <Icon name="home" size={18} color="#EA580C" />
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={styles.personaTitleRow}>
-                        <Typography variant="bodyStrong" color="strong">
-                          Beatriz Lima
-                        </Typography>
-                        <Badge label="COMPRADOR" variant="laranja" size="sm" />
-                      </View>
-                      <Typography variant="caption" color="muted">
-                        Unidade 202 (Torre A) • Diário fotográfico, evolução física e memorial
-                      </Typography>
-                    </View>
-                    <Icon name="chevron-right" size={16} color={ConstructoColors.textoSuave} />
-                  </Card>
-
-                  <Card
-                    padding={12}
-                    onPress={() => entrarComCredencialDiretorio('demo.admin@example.com')}
-                    style={styles.personaCard}
-                  >
-                    <View
-                      style={[
-                        styles.personaIconBox,
-                        { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' },
-                      ]}
-                    >
-                      <Icon name="shield-check" size={18} color="#7C3AED" />
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={styles.personaTitleRow}>
-                        <Typography variant="bodyStrong" color="strong">
-                          Marina Albuquerque
-                        </Typography>
-                        <Badge label="GOVERNANÇA" variant="roxo" size="sm" />
-                      </View>
-                      <Typography variant="caption" color="muted">
-                        Diretoria Executiva • Controle multi-empreendimentos e contratos
-                      </Typography>
-                    </View>
-                    <Icon name="chevron-right" size={16} color={ConstructoColors.textoSuave} />
-                  </Card>
-                </View>
-              </Card>
+                ))}
+              </View>
             ) : null}
           </View>
-
-          {/* Rodapé Corporativo de Segurança */}
-          <View style={styles.footerCert}>
-            <Icon name="shield-check" size={14} color={ConstructoColors.primaria} />
-            <Typography variant="caption" color="muted">
-              CONSTRUCTO ENTERPRISE • CRIPTOGRAFIA AES-256 • ART HOMOLOGADA
-            </Typography>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </SafeAreaView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  screen: {
     flex: 1,
-    backgroundColor: ConstructoColors.fundo,
-  },
-  keyboardView: {
-    flex: 1,
+    backgroundColor: ConstructoColors.superficie,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 40,
-    gap: 20,
+    flexGrow: 1,
+    backgroundColor: loginAccent,
   },
-  brandHeader: {
-    gap: 12,
+  hero: {
+    flexGrow: 1,
+    minHeight: 300,
+    overflow: 'hidden',
   },
-  topStatusRow: {
+  photoOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.16)',
+  },
+  heroContent: {
+    paddingHorizontal: 24,
+    gap: 24,
+    paddingBottom: 42,
+  },
+  brand: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
+    marginTop: 20,
   },
-  formCard: {
-    gap: 16,
+  markBackground: {
+    width: 36,
+    height: 36,
+    borderRadius: ConstructoRadius.field,
     backgroundColor: ConstructoColors.superficie,
-    borderRadius: ConstructoRadius.card,
-    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mark: {
+    width: 18,
+    height: 21,
+  },
+  headline: {
+    fontSize: 36,
+    lineHeight: 38,
+    letterSpacing: -1.3,
+    maxWidth: 275,
+  },
+  panel: {
+    marginTop: -20,
+    backgroundColor: ConstructoColors.superficie,
+    borderTopLeftRadius: ConstructoRadius.cardLarge,
+    borderTopRightRadius: ConstructoRadius.cardLarge,
+  },
+  form: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 12,
+    gap: 14,
   },
   rowInputs: {
     flexDirection: 'row',
     gap: 10,
   },
-  erroBox: {
+  error: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(217, 83, 79, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(217, 83, 79, 0.25)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: ConstructoColors.erroSuave,
+    padding: 12,
     borderRadius: ConstructoRadius.field,
   },
-  diretorioContainer: {
-    gap: 8,
+  errorText: {
+    flex: 1,
   },
-  diretorioToggle: {
-    flexDirection: 'row',
+  submit: {
+    backgroundColor: loginAccent,
+    borderColor: loginAccent,
+  },
+  accentText: {
+    color: loginAccent,
+  },
+  accountLinks: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: ConstructoColors.superficieSutil,
-    borderRadius: ConstructoRadius.field,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
+    gap: 2,
   },
-  diretorioToggleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  demoLabel: {
+    color: ConstructoColors.textoSuave,
+    fontWeight: '500',
+  },
+  demoList: {
     gap: 8,
   },
-  diretorioContent: {
-    gap: 12,
-    padding: 14,
-    backgroundColor: ConstructoColors.superficieSutil,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-  },
-  personaList: {
-    gap: 8,
-  },
-  personaCard: {
+  demoCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: ConstructoColors.superficie,
-    borderRadius: ConstructoRadius.card,
   },
-  personaIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: ConstructoRadius.field,
-    backgroundColor: ConstructoColors.primariaSuave,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: ConstructoColors.bordaFoco,
+  demoIdentity: {
+    flex: 1,
+    gap: 2,
   },
-  personaTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  footerCert: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingTop: 8,
+  demoAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
 });

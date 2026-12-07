@@ -170,8 +170,7 @@ export function SubmissaoRapidaModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Submissão Técnica de Evidência"
-      subtitle="Registro rápido de avanço físico • Padrão de Engenharia"
+      title="Registrar evidência"
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -355,7 +354,7 @@ export function SubmissaoRapidaModal({
             }}
             trackColor={{
               false: ConstructoColors.borda,
-              true: ConstructoColors.primaria,
+              true: ConstructoColors.textoArdosia,
             }}
           />
         </View>
