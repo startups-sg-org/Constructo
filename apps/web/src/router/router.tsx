@@ -16,6 +16,7 @@ import FormularioEdicaoEmpreendimento from "../modulos/empreendimentos/component
 import DetalhesEmpreendimento from "../modulos/empreendimentos/componentes/DetalhesEmpreendimento";
 import LayoutEmpreendimentos from "../modulos/empreendimentos/componentes/LayoutEmpreendimentos";
 import ContratosEmpreendimento from "../modulos/empreendimentos/componentes/ContratosEmpreendimento";
+import FinanceiroEmpreendimento from "../modulos/empreendimentos/componentes/FinanceiroEmpreendimento";
 import MedicoesEmpreendimento from "../modulos/empreendimentos/componentes/MedicoesEmpreendimento";
 import StructureManagementPage from "../modulos/empreendimentos/componentes/StructureManagementPage";
 import TaxonomyEditor from "../modulos/empreendimentos/componentes/TaxonomyEditor";
@@ -51,6 +52,7 @@ import { adicionarEvidencia } from "../features/protocolos/evidencias.action";
 import { carregarChecklistEvidencias } from "../features/protocolos/evidencias.loader";
 import { alterarUsuario } from "../features/usuarios/usuarios.action";
 import { carregarContratosEmpreendimento } from "../features/contratos/contratos.loader";
+import { carregarFinanceiroEmpreendimento } from "../features/financeiro/financeiro.loader";
 import { carregarMedicoesEmpreendimento } from "../features/evidencias/medicoes.loader";
 
 async function carregarUsuariosComoAdmin(args: LoaderFunctionArgs) {
@@ -233,6 +235,15 @@ export const rotas: RouteObject[] = [
                 element: (
                   <PaginaPainel titulo="Contratos" subtitulo="Contratos vinculados a este empreendimento.">
                     <ContratosEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "financeiro",
+                loader: carregarFinanceiroEmpreendimento,
+                element: (
+                  <PaginaPainel titulo="" subtitulo="">
+                    <FinanceiroEmpreendimento />
                   </PaginaPainel>
                 ),
               },

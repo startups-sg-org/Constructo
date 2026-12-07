@@ -27,13 +27,13 @@ export default function Login() {
 
     return (
         <AuthCard
-            titulo="Entre na sua conta"
-            descricao="Use seus dados de acesso para continuar gerenciando suas obras."
-            chamada="Bem-vindo de volta"
+            titulo="Fazer Login"
+            descricao="Insira seu e-mail e senha para acessar"
             compacto
+            semMoldura
             acoes={
                 <>
-                    Ainda não tem uma conta?{" "}
+                    Não tem uma conta?{" "}
                     <Link to="/cadastro">Cadastre-se</Link>
                 </>
             }

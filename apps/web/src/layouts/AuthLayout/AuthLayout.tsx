@@ -1,58 +1,68 @@
 import { Link, Outlet } from "react-router-dom";
+import BotaoTemaPublico from "../../componentes/BotaoTemaPublico/BotaoTemaPublico";
 import LogoConstructo from "../../componentes/LogoConstructo/LogoConstructo";
+import { useTemaPublico } from "../../features/tema/useTemaPublico";
+import AuthVideoShowcase from "./AuthVideoShowcase";
 
 export default function AuthLayout() {
+    const { tema, alternarTema } = useTemaPublico();
+
     return (
-        <div className="grid min-h-dvh w-full bg-canvas text-foreground lg:grid-cols-[minmax(360px,0.92fr)_minmax(0,1.08fr)]">
-            <aside
-                className="relative flex flex-col justify-between overflow-hidden bg-brand px-8 py-10 text-white lg:px-12 lg:py-14"
-                aria-label="Sobre o Constructo"
-            >
-                <div className="relative z-10 grid max-w-lg gap-10">
+        <div
+            data-public-theme={tema}
+            className="tema-publico grid min-h-dvh w-full bg-[var(--lp-bg-primary)] font-[var(--font-luxury-sans)] text-[var(--lp-text-primary)] transition-colors duration-200 lg:grid-cols-2"
+        >
+            <div className="lg:sticky lg:top-0 lg:h-dvh">
+                <AuthVideoShowcase />
+            </div>
+
+            <div className="flex flex-1 flex-col bg-[var(--lp-bg-primary)] lg:min-h-dvh">
+                <header className="flex items-center justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
                     <Link
-                        className="inline-flex w-fit items-center gap-2.5 font-display text-[20px] font-bold text-white no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                         to="/"
-                        aria-label="Constructo — ir para o início"
+                        className="group inline-flex items-center gap-2.5 rounded-lg text-[var(--lp-text-primary)] no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--lp-gold)]"
                     >
-                        <LogoConstructo className="h-9 w-9 text-[#86efac]" />
-                        <span>Constructo</span>
+                        <LogoConstructo
+                            className="h-7 w-7 shrink-0 text-[var(--lp-gold)]"
+                            topoClassName="text-[var(--lp-gold-hover)]"
+                        />
+                        <span className="font-[var(--font-luxury-display)] text-sm font-semibold tracking-[0.18em] transition-colors group-hover:text-[var(--lp-gold-text)]">
+                            CONSTRUCTO
+                        </span>
                     </Link>
 
-                    <div className="grid gap-4">
-                        <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-white/95">
-                            <span className="h-2 w-2 rounded-full bg-[#86efac]" aria-hidden="true" />
-                            Sua obra sob controle
-                        </p>
-                        <h1 className="m-0 font-display text-[clamp(1.85rem,3vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.02em] text-white [&_em]:not-italic [&_em]:text-[#c7f9cc]">
-                            Gestão simples.<br />
-                            <em>Decisões mais seguras.</em>
-                        </h1>
-                        <p className="m-0 text-[15px] leading-6 text-white/85">
-                            Obras, contratos, medições e progresso reunidos em um só lugar,
-                            do planejamento à entrega.
-                        </p>
+                    <div className="flex items-center gap-2">
+                        <BotaoTemaPublico tema={tema} onAlternarTema={alternarTema} />
+                        <Link
+                            to="/"
+                            aria-label="Voltar para a página inicial"
+                            title="Voltar para a página inicial"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface-muted)] text-[var(--lp-text-muted)] transition-colors hover:border-[var(--lp-gold-border)] hover:text-[var(--lp-gold)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-gold)] sm:h-10 sm:w-10"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"
+                                />
+                            </svg>
+                        </Link>
                     </div>
+                </header>
 
-                    <ul className="m-0 grid list-none gap-3 p-0 text-[14px] font-medium text-white/90 [&>li]:flex [&>li]:items-center [&>li]:gap-2.5 [&>li>svg]:h-5 [&>li>svg]:w-5 [&>li>svg]:fill-none [&>li>svg]:stroke-[#86efac] [&>li>svg]:stroke-[2.2]" aria-label="Benefícios da plataforma">
-                        <li><IconeConfirmacao /> Informação clara</li>
-                        <li><IconeConfirmacao /> Dados centralizados</li>
-                        <li><IconeConfirmacao /> Visão em tempo real</li>
-                    </ul>
-                </div>
-
-                <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/8" aria-hidden="true" />
-                <div className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-black/10" aria-hidden="true" />
-            </aside>
-
-            <main className="grid place-items-center px-5 py-10 sm:px-8">
-                <div className="w-full max-w-2xl">
-                    <Outlet />
-                </div>
-            </main>
+                <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10 lg:px-14">
+                    <div className="w-full max-w-2xl">
+                        <Outlet />
+                    </div>
+                </main>
+            </div>
         </div>
     );
-}
-
-function IconeConfirmacao() {
-    return <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5.5 10 3 3 6-6" /></svg>;
 }

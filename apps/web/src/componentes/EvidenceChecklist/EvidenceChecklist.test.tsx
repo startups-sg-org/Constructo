@@ -37,7 +37,7 @@ describe("EvidenceChecklist", () => {
 
         expect(screen.getByRole("heading", { name: "Impermeabilização" })).toBeInTheDocument();
         expect(screen.getByText("3 / 5")).toBeInTheDocument();
-        expect(screen.getByText("Visão geral")).toHaveTextContent("Visão geralObrigatório");
+        expect(screen.getByText("Visão geral").parentElement).toHaveTextContent("Visão geralObrigatório");
         expect(screen.getByText("Ralo")).toBeInTheDocument();
         expect(screen.getByText("Detalhe lateral")).toBeInTheDocument();
         expect(screen.getAllByText("Obrigatório")).toHaveLength(2);

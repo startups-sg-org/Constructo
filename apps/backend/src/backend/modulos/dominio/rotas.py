@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.banco_de_dados.connections.database_postgres import get_db
@@ -15,11 +15,16 @@ from .esquemas import (
     EmpreendimentoAtualizar,
     EmpreendimentoCriar,
     EmpreendimentoLer,
+    EmpreendimentoVitrineConfigAtualizar,
+    EmpreendimentoVitrineConfigLer,
+    EmpreendimentoVitrineLer,
     EtapaAtualizar,
     EtapaCriar,
     EtapaLer,
     EtapaTaxonomiaCriar,
     HistoricoProgressoMarcoLer,
+    LeadConstrutoraCriar,
+    LeadConstrutoraLer,
     LocalAtualizar,
     LocalCriar,
     LocalHierarquiaLer,
@@ -47,6 +52,7 @@ from .servicos import (
     atualizar_etapa,
     atualizar_local,
     atualizar_marco,
+    atualizar_vitrine_empreendimento,
     buscar_empreendimento,
     buscar_local,
     buscar_taxonomia_do_empreendimento,
@@ -64,6 +70,7 @@ from .servicos import (
     listar_compradores_da_unidade,
     listar_empreendimentos,
     listar_empreendimentos_do_gestor,
+    listar_empreendimentos_vitrine,
     listar_estrutura_fisica,
     listar_etapas,
     listar_historico_progresso,
@@ -73,13 +80,49 @@ from .servicos import (
     personalizar_taxonomia,
     pode_gerir,
     reabrir_progresso,
+    registrar_lead_construtora,
     resumir_progresso_empreendimento,
     vincular_comprador,
     vincular_gestor,
 )
 
 progresso_router = APIRouter(prefix="/api/admin/locais", tags=["progresso"])
+publico_router = APIRouter(prefix="/publico", tags=["vitrine-publica"])
 router = APIRouter(prefix="/empreendimentos", tags=["empreendimentos"])
+
+
+@publico_router.get("/empreendimentos", response_model=list[EmpreendimentoVitrineLer])
+async def consultar_vitrine_publica(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    cidade: str | None = Query(default=None),
+    construtora: str | None = Query(default=None),
+    tipologia: str | None = Query(default=None),
+    estagio: str | None = Query(default=None),
+    progresso_min: int | None = Query(default=None, ge=0, le=100),
+    progresso_max: int | None = Query(default=None, ge=0, le=100),
+):
+    """Lista empreendimentos públicos da vitrine sem exigir autenticação."""
+    return await listar_empreendimentos_vitrine(
+        session,
+        cidade=cidade,
+        construtora=construtora,
+        tipologia=tipologia,
+        estagio=estagio,
+        progresso_min=progresso_min,
+        progresso_max=progresso_max,
+    )
+
+
+@publico_router.post("/leads-construtoras", response_model=LeadConstrutoraLer, status_code=201)
+async def criar_lead_publico(
+    dados: LeadConstrutoraCriar,
+    session: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Recebe solicitações de demonstração ou contato comercial na landing page."""
+    try:
+        return await registrar_lead_construtora(session, dados)
+    except ValueError as erro:
+        raise HTTPException(status_code=404, detail=str(erro)) from erro
 
 
 @router.post("/", response_model=EmpreendimentoLer, status_code=201)
@@ -127,6 +170,33 @@ async def editar_empreendimento(
     await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
     try:
         return await atualizar_empreendimento(session, empreendimento_id, dados)
+    except ValueError as erro:
+        raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
+
+
+@router.get("/{empreendimento_id}/vitrine", response_model=EmpreendimentoVitrineConfigLer)
+async def consultar_config_vitrine(
+    empreendimento_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        return await buscar_empreendimento(session, empreendimento_id)
+    except ValueError as erro:
+        raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
+
+
+@router.patch("/{empreendimento_id}/vitrine", response_model=EmpreendimentoVitrineConfigLer)
+async def atualizar_config_vitrine(
+    empreendimento_id: int,
+    dados: EmpreendimentoVitrineConfigAtualizar,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        return await atualizar_vitrine_empreendimento(session, empreendimento_id, dados)
     except ValueError as erro:
         raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
 

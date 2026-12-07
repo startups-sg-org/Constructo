@@ -4,6 +4,8 @@
   --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-luxury-display: "Montserrat", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-luxury-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
 
   /* Tokens do design system Constructo (tema light). */
   --font-headline-xl: "Hanken Grotesk", system-ui, sans-serif;
@@ -323,4 +325,152 @@
   .pagina-inicial h2 {
     @apply text-[clamp(2rem,4vw,3.5rem)] tracking-[-0.04em];
   }
+}
+
+/* Tema da landing page pública: Dark Luxury (padrão) e Light Luxury */
+.tema-publico {
+  --lp-bg-primary: #0F1115;
+  --lp-bg-secondary: #12151C;
+  --lp-bg-footer: #0B0D11;
+  --lp-bg-nav: rgb(15 17 21 / 92%);
+  --lp-surface: #171A21;
+  --lp-surface-hover: #191D26;
+  --lp-surface-muted: #12151C;
+  --lp-border: #262A34;
+  --lp-border-soft: rgb(38 42 52 / 70%);
+  --lp-text-primary: #F5F5F7;
+  --lp-text-body: #CBD5E1;
+  --lp-text-muted: #9CA3AF;
+  --lp-text-subtle: #6B7280;
+  --lp-gold: #C5A059;
+  --lp-gold-hover: #D8B673;
+  --lp-gold-text: #D8B673;
+  --lp-gold-soft: rgb(197 160 89 / 12%);
+  --lp-gold-border: rgb(197 160 89 / 55%);
+  --lp-btn-gold-text: #0F1115;
+  --lp-backdrop: rgb(9 11 14 / 80%);
+  --lp-danger-bg: rgb(127 29 29 / 24%);
+  --lp-danger-border: rgb(248 113 113 / 38%);
+  --lp-danger-text: #FECACA;
+  --lp-card-shadow: none;
+  --lp-dropdown-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  --color-canvas: #0F1115;
+  --color-card: #12151C;
+  --color-subtle: #12151C;
+  --color-elevated: #171A21;
+  --color-surface: #171A21;
+  --color-surface-muted: #12151C;
+  --color-surface-hover: #191D26;
+  --color-surface-selected: rgb(197 160 89 / 14%);
+  --color-border-card: #262A34;
+  --color-border-muted: rgb(38 42 52 / 70%);
+  --color-border-control: #262A34;
+  --color-border-strong: #3B4252;
+  --color-foreground-strong: #F5F5F7;
+  --color-foreground: #CBD5E1;
+  --color-foreground-muted: #9CA3AF;
+  --color-brand: #C5A059;
+  --color-brand-hover: #D8B673;
+  --color-accent: #C5A059;
+  --color-danger: #FECACA;
+  --color-danger-bg: rgb(127 29 29 / 24%);
+  --color-danger-border: rgb(248 113 113 / 38%);
+  color-scheme: dark;
+}
+
+.tema-publico[data-public-theme="light"] {
+  --lp-bg-primary: #FFFFFF;
+  --lp-bg-secondary: #FAF8F4;
+  --lp-bg-footer: #FAF8F4;
+  --lp-bg-nav: rgb(255 255 255 / 92%);
+  --lp-surface: #FFFFFF;
+  --lp-surface-hover: #FCFBF8;
+  --lp-surface-muted: #F7F4EE;
+  --lp-border: #E8E2D7;
+  --lp-border-soft: rgb(232 226 215 / 85%);
+  --lp-text-primary: #111827;
+  --lp-text-body: #374151;
+  --lp-text-muted: #5B6270;
+  --lp-text-subtle: #8C93A0;
+  --lp-gold: #C59B3E;
+  --lp-gold-hover: #D4AC54;
+  --lp-gold-text: #9E7422;
+  --lp-gold-soft: rgb(197 155 62 / 12%);
+  --lp-gold-border: rgb(197 155 62 / 55%);
+  --lp-btn-gold-text: #111827;
+  --lp-backdrop: rgb(17 24 39 / 55%);
+  --lp-danger-bg: #FEF2F2;
+  --lp-danger-border: #FCA5A5;
+  --lp-danger-text: #991B1B;
+  --lp-card-shadow: 0 6px 24px rgba(17, 24, 39, 0.05);
+  --lp-dropdown-shadow: 0 18px 40px rgba(17, 24, 39, 0.12);
+  --color-canvas: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-subtle: #F7F4EE;
+  --color-elevated: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F7F4EE;
+  --color-surface-hover: #FAF8F4;
+  --color-surface-selected: rgb(197 155 62 / 14%);
+  --color-border-card: #E8E2D7;
+  --color-border-muted: rgb(232 226 215 / 85%);
+  --color-border-control: #DDD5C7;
+  --color-border-strong: #C5B9A5;
+  --color-foreground-strong: #111827;
+  --color-foreground: #374151;
+  --color-foreground-muted: #5B6270;
+  --color-brand: #C59B3E;
+  --color-brand-hover: #D4AC54;
+  --color-accent: #C59B3E;
+  --color-danger: #991B1B;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-border: #FCA5A5;
+  color-scheme: light;
+}
+
+.hero-scrim-left {
+  background: linear-gradient(
+    to right,
+    #0F1115 28%,
+    rgba(15, 17, 21, 0.78) 46%,
+    transparent 66%
+  );
+}
+
+.tema-publico[data-public-theme="light"] .hero-scrim-left {
+  background: linear-gradient(
+    to right,
+    #FFFFFF 30%,
+    rgba(255, 255, 255, 0.88) 48%,
+    transparent 68%
+  );
+}
+
+.hero-scrim-bottom {
+  background: linear-gradient(to top, #0F1115, transparent);
+}
+
+.tema-publico[data-public-theme="light"] .hero-scrim-bottom {
+  background: linear-gradient(
+    to top,
+    #FFFFFF 14%,
+    rgba(255, 255, 255, 0.55) 55%,
+    transparent
+  );
+}
+
+.hero-scrim-top {
+  background: linear-gradient(to bottom, rgba(15, 17, 21, 0.8), transparent);
+}
+
+.tema-publico[data-public-theme="light"] .hero-scrim-top {
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.85), transparent);
+}
+
+.hero-architecture-photo {
+  filter: brightness(1.24) contrast(1.06) saturate(1.08);
+}
+
+.tema-publico[data-public-theme="light"] .hero-architecture-photo {
+  filter: brightness(1.34) contrast(1.03) saturate(1.1);
 }

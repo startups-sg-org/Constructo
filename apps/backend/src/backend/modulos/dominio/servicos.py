@@ -16,12 +16,14 @@ from backend.modulos.usuarios.modelos import Usuario
 from .esquemas import (
     EmpreendimentoAtualizar,
     EmpreendimentoCriar,
+    EmpreendimentoVitrineConfigAtualizar,
     EtapaAtualizar,
     EtapaCriar,
     EvidenciaCriar,
     EvidenciaRegistrar,
     ItemProtocoloAtualizar,
     ItemProtocoloCriar,
+    LeadConstrutoraCriar,
     LocalAtualizar,
     LocalCriar,
     LocalHierarquiaLer,
@@ -42,6 +44,7 @@ from .modelos import (
     Etapa,
     Evidencia,
     HistoricoProgressoMarco,
+    LeadConstrutora,
     LocalObra,
     Marco,
     ProgressoMarco,
@@ -129,6 +132,21 @@ async def atualizar_empreendimento(
     for campo, valor in alteracoes.items():
         setattr(empreendimento, campo, valor)
 
+    empreendimento.atualizado_em = datetime.now(UTC)
+    await session.flush()
+    await session.refresh(empreendimento)
+    return empreendimento
+
+
+async def atualizar_vitrine_empreendimento(
+    session: AsyncSession,
+    empreendimento_id: int,
+    dados: EmpreendimentoVitrineConfigAtualizar,
+) -> Empreendimento:
+    empreendimento = await buscar_empreendimento(session, empreendimento_id)
+    alteracoes = dados.model_dump(exclude_unset=True)
+    for campo, valor in alteracoes.items():
+        setattr(empreendimento, campo, valor)
     empreendimento.atualizado_em = datetime.now(UTC)
     await session.flush()
     await session.refresh(empreendimento)
@@ -1548,3 +1566,224 @@ def _montar_resumo_progresso(*, empreendimento_id: int) -> dict:
         "valor_medido": Decimal("0.00"),
         "macroetapas": [],
     }
+
+
+async def _resumir_fisico_vitrine(
+    session: AsyncSession, empreendimento: Empreendimento
+) -> dict:
+    """Agrega dados públicos não sensíveis (estrutura, avanço físico e capa) para a vitrine."""
+    locais = (
+        await session.execute(
+            select(LocalObra.id, LocalObra.tipo).where(
+                LocalObra.empreendimento_id == empreendimento.id
+            )
+        )
+    ).all()
+    unidades = [local_id for local_id, tipo in locais if tipo == TipoLocal.UNIDADE]
+    total_torres = sum(
+        1 for _, tipo in locais if tipo in (TipoLocal.TORRE, TipoLocal.BLOCO)
+    )
+    total_pavimentos = sum(1 for _, tipo in locais if tipo == TipoLocal.PAVIMENTO)
+    total_unidades = len(unidades)
+
+    percentual_fisico = Decimal("0.00")
+    etapa_atual: str | None = None
+
+    taxonomia = await session.scalar(
+        select(Taxonomia).where(Taxonomia.empreendimento_id == empreendimento.id)
+    )
+    if taxonomia is not None:
+        etapas = list(
+            (
+                await session.scalars(
+                    select(Etapa)
+                    .where(Etapa.taxonomia_id == taxonomia.id)
+                    .order_by(Etapa.ordem, Etapa.id)
+                )
+            ).all()
+        )
+        marcos = (
+            await session.execute(
+                select(Marco.id, Marco.etapa_id)
+                .join(Etapa)
+                .where(Etapa.taxonomia_id == taxonomia.id)
+            )
+        ).all()
+        ids_marcos = [marco_id for marco_id, _ in marcos]
+        progressos: dict[tuple[int, int], EstadoMarco] = {}
+        if unidades and ids_marcos:
+            linhas = (
+                await session.execute(
+                    select(
+                        ProgressoMarco.local_obra_id,
+                        ProgressoMarco.marco_id,
+                        ProgressoMarco.status,
+                    ).where(
+                        ProgressoMarco.local_obra_id.in_(unidades),
+                        ProgressoMarco.marco_id.in_(ids_marcos),
+                    )
+                )
+            ).all()
+            progressos = {
+                (local_id, marco_id): EstadoMarco(status)
+                for local_id, marco_id, status in linhas
+            }
+        resumo = _resumir_combinacoes(unidades, ids_marcos, progressos)
+        percentual_fisico = resumo["percentual_fisico"]
+
+        filhos_por_etapa: dict[int, list[int]] = {}
+        for etapa in etapas:
+            if etapa.parent_id is not None:
+                filhos_por_etapa.setdefault(etapa.parent_id, []).append(etapa.id)
+        marcos_por_etapa: dict[int, list[int]] = {}
+        for marco_id, etapa_id in marcos:
+            marcos_por_etapa.setdefault(etapa_id, []).append(marco_id)
+
+        raizes = [etapa for etapa in etapas if etapa.parent_id is None]
+        for etapa in raizes:
+            descendentes = _listar_etapa_e_descendentes(etapa.id, filhos_por_etapa)
+            marcos_incluidos = [
+                marco_id
+                for e_id in descendentes
+                for marco_id in marcos_por_etapa.get(e_id, [])
+            ]
+            status_etapa = _resumir_combinacoes(unidades, marcos_incluidos, progressos)["status"]
+            if status_etapa == EstadoMarco.EM_ANDAMENTO:
+                etapa_atual = etapa.nome
+                break
+        if etapa_atual is None and raizes:
+            etapa_atual = (
+                raizes[-1].nome
+                if empreendimento.status == "CONCLUIDO"
+                else raizes[0].nome
+            )
+
+    capa_url = empreendimento.capa_url
+    if not capa_url:
+        capa_url = await session.scalar(
+            select(Evidencia.arquivo_url)
+            .join(LocalObra, Evidencia.local_obra_id == LocalObra.id)
+            .where(LocalObra.empreendimento_id == empreendimento.id)
+            .order_by(Evidencia.capturado_em.desc(), Evidencia.id.desc())
+            .limit(1)
+        )
+
+    total_evidencias = await session.scalar(
+        select(func.count())
+        .select_from(Evidencia)
+        .join(LocalObra, Evidencia.local_obra_id == LocalObra.id)
+        .where(LocalObra.empreendimento_id == empreendimento.id)
+    )
+    auditoria_em_dia = bool(
+        (total_evidencias and total_evidencias > 0)
+        or taxonomia is not None
+        or percentual_fisico > Decimal("0.00")
+    )
+
+    return {
+        "id": empreendimento.id,
+        "nome": empreendimento.nome,
+        "descricao": empreendimento.descricao,
+        "endereco": empreendimento.endereco,
+        "cidade_uf": empreendimento.cidade_uf,
+        "construtora_nome": empreendimento.construtora_nome,
+        "tipologia": empreendimento.tipologia,
+        "status": empreendimento.status,
+        "previsao_entrega": empreendimento.previsao_entrega,
+        "area_total_m2": empreendimento.area_total_m2,
+        "capa_url": capa_url,
+        "contato_comercial": empreendimento.contato_comercial,
+        "destaque_vitrine": empreendimento.destaque_vitrine,
+        "total_torres": total_torres,
+        "total_pavimentos": total_pavimentos,
+        "total_unidades": total_unidades,
+        "percentual_fisico": percentual_fisico,
+        "etapa_atual": etapa_atual,
+        "auditoria_em_dia": auditoria_em_dia,
+    }
+
+
+def _corresponde_estagio(status: str, estagio: str) -> bool:
+    chave = estagio.strip().upper()
+    mapa = {
+        "LANCAMENTO": "PLANEJADO",
+        "PLANEJADO": "PLANEJADO",
+        "EM_OBRAS": "EM_ANDAMENTO",
+        "EM_ANDAMENTO": "EM_ANDAMENTO",
+        "ENTREGUE": "CONCLUIDO",
+        "CONCLUIDO": "CONCLUIDO",
+    }
+    esperado = mapa.get(chave)
+    return status == esperado if esperado else True
+
+
+async def listar_empreendimentos_vitrine(
+    session: AsyncSession,
+    *,
+    cidade: str | None = None,
+    construtora: str | None = None,
+    tipologia: str | None = None,
+    estagio: str | None = None,
+    progresso_min: int | None = None,
+    progresso_max: int | None = None,
+) -> list[dict]:
+    """Lista apenas obras marcadas como publico_vitrine=True e não inativas."""
+    obras = list(
+        (
+            await session.scalars(
+                select(Empreendimento)
+                .where(
+                    Empreendimento.publico_vitrine.is_(True),
+                    Empreendimento.status != "INATIVO",
+                )
+                .order_by(
+                    Empreendimento.destaque_vitrine.desc(),
+                    Empreendimento.criado_em.desc(),
+                    Empreendimento.id.desc(),
+                )
+            )
+        ).all()
+    )
+
+    resultados: list[dict] = []
+    cidade_q = cidade.strip().lower() if cidade and cidade.strip() else None
+    construtora_q = construtora.strip().lower() if construtora and construtora.strip() else None
+    tipologia_q = tipologia.strip().lower() if tipologia and tipologia.strip() else None
+
+    for obra in obras:
+        if cidade_q:
+            texto_local = f"{obra.cidade_uf or ''} {obra.endereco or ''}".lower()
+            if cidade_q not in texto_local:
+                continue
+        if construtora_q and construtora_q not in (obra.construtora_nome or "").lower():
+            continue
+        if tipologia_q and tipologia_q not in (obra.tipologia or "").lower():
+            continue
+        if estagio and estagio.strip() and not _corresponde_estagio(obra.status, estagio):
+            continue
+
+        item = await _resumir_fisico_vitrine(session, obra)
+        pct = item["percentual_fisico"]
+        if progresso_min is not None and pct < Decimal(progresso_min):
+            continue
+        if progresso_max is not None and pct > Decimal(progresso_max):
+            continue
+        resultados.append(item)
+
+    return resultados
+
+
+async def registrar_lead_construtora(
+    session: AsyncSession, dados: LeadConstrutoraCriar
+) -> LeadConstrutora:
+    """Registra interesse comercial vindo da landing page pública."""
+    if dados.empreendimento_id is not None:
+        obra = await session.get(Empreendimento, dados.empreendimento_id)
+        if obra is None or not obra.publico_vitrine or obra.status == "INATIVO":
+            raise ValueError("Empreendimento não disponível na vitrine pública.")
+
+    lead = LeadConstrutora(**dados.model_dump())
+    session.add(lead)
+    await session.flush()
+    await session.refresh(lead)
+    return lead

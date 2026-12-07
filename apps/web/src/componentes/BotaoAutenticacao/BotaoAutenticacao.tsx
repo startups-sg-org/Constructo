@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { cn } from "../../utils/classes";
 import Button from "../ui/Button";
 
 type BotaoAutenticacaoProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -25,7 +26,10 @@ export default function BotaoAutenticacao({
             isLoading={carregando}
             loadingText={textoCarregando}
             disabled={disabled}
-            className={className}
+            className={cn(
+                "!cursor-pointer !rounded-lg !border-transparent !bg-[var(--lp-gold)] !font-semibold !text-[var(--lp-btn-gold-text)] hover:!bg-[var(--lp-gold-hover)] focus-visible:!outline-[var(--lp-gold)]",
+                className,
+            )}
             rightIcon={
                 <svg className="h-4 w-4 fill-none stroke-current stroke-2" viewBox="0 0 20 20" aria-hidden="true">
                     <path d="M4 10h12M11 5l5 5-5 5" />

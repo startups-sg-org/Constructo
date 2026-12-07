@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { Form, Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router-dom";
 
 import CabecalhoSecao from "../../../componentes/CabecalhoSecao/CabecalhoSecao";
+import ConfiguracaoVitrineEmpreendimento from "./ConfiguracaoVitrineEmpreendimento";
 import {
     Button,
     FeedbackBanner,
@@ -59,6 +60,7 @@ export default function FormularioEdicaoEmpreendimento() {
     }, [actionData, reset, setError]);
 
     return (
+        <div className="grid gap-6">
         <section className="ds-panel grid gap-5 p-6" aria-labelledby="editar-empreendimento-titulo">
             <CabecalhoSecao
                 etiqueta="Dados atuais"
@@ -157,5 +159,7 @@ export default function FormularioEdicaoEmpreendimento() {
                 </div>
             </Form>
         </section>
+        <ConfiguracaoVitrineEmpreendimento empreendimentoId={empreendimento.id} />
+        </div>
     );
 }

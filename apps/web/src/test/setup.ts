@@ -16,4 +16,12 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+if (typeof window.ResizeObserver === "undefined") {
+  window.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 afterEach(() => cleanup());

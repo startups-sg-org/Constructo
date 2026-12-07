@@ -1,109 +1,67 @@
-import { useEffect, useState, type SVGProps } from "react";
 import { Link } from "react-router-dom";
-import { cn } from "../../utils/classes";
+import type { TemaPublico } from "../../features/tema/useTemaPublico";
+import BotaoTemaPublico from "../BotaoTemaPublico/BotaoTemaPublico";
 import LogoConstructo from "../LogoConstructo/LogoConstructo";
 
-type IconeProps = SVGProps<SVGSVGElement>;
+type NavbarPublicaProps = {
+    onAbrirDemo?: () => void;
+    tema?: TemaPublico;
+    onAlternarTema?: () => void;
+};
 
-const linksNavegacao = [
-    { rotulo: "Início", destino: "/#inicio" },
-    { rotulo: "Recursos", destino: "/#recursos" },
-    { rotulo: "Como funciona", destino: "/#como-funciona" },
-    { rotulo: "Sobre", destino: "/#sobre" }
-];
+const CTA_SECUNDARIO_CLASS =
+    "rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--lp-text-body)] transition-colors hover:border-[var(--lp-gold-border)] hover:text-[var(--lp-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-gold)] sm:px-4 sm:py-2.5 sm:text-sm";
 
-export default function NavbarPublica() {
-    const [menuAberto, setMenuAberto] = useState(false);
-
-    useEffect(() => {
-        if (!menuAberto) return;
-
-        function fecharComEscape(evento: KeyboardEvent) {
-            if (evento.key === "Escape") setMenuAberto(false);
-        }
-
-        document.addEventListener("keydown", fecharComEscape);
-        return () => document.removeEventListener("keydown", fecharComEscape);
-    }, [menuAberto]);
-
+export default function NavbarPublica({
+    onAbrirDemo,
+    tema = "light",
+    onAlternarTema,
+}: NavbarPublicaProps) {
     return (
-        <header className="sticky top-0 z-30 border-b border-border-muted bg-card/90 backdrop-blur-md">
-            <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
+        <header className="fixed inset-x-0 top-0 z-40 border-b border-[var(--lp-border-soft)] bg-[var(--lp-bg-nav)] backdrop-blur-md transition-colors duration-200">
+            <div className="mx-auto flex h-[72px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10 xl:px-12">
+                {/* Marca à esquerda */}
                 <a
-                    className="flex items-center gap-2.5 font-display text-[19px] font-bold tracking-tight text-foreground-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                    href="/#inicio"
-                    aria-label="Constructo — ir para o início"
+                    href="#inicio"
+                    className="group flex shrink-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-gold)]"
                 >
-                    <LogoConstructo className="h-9 w-9 text-brand" />
-                    <span>Constructo</span>
+                    <LogoConstructo
+                        className="h-7 w-7 shrink-0 text-[var(--lp-gold)]"
+                        topoClassName="text-[var(--lp-gold-hover)]"
+                    />
+                    <span className="font-[var(--font-luxury-display)] text-sm font-semibold tracking-[0.18em] text-[var(--lp-text-primary)] transition-colors group-hover:text-[var(--lp-gold-text)]">
+                        CONSTRUCTO
+                    </span>
                 </a>
 
-                <button
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-control bg-subtle text-foreground-strong transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:hidden [&>svg]:h-5 [&>svg]:w-5"
-                    type="button"
-                    aria-label={menuAberto ? "Fechar menu de navegação" : "Abrir menu de navegação"}
-                    aria-controls="navegacao-publica"
-                    aria-expanded={menuAberto}
-                    onClick={() => setMenuAberto((aberto) => !aberto)}
-                >
-                    {menuAberto ? <IconeFechar aria-hidden="true" /> : <IconeMenu aria-hidden="true" />}
-                </button>
+                {/* Ações à direita: seletor de tema + CTA secundário + acesso à plataforma */}
+                <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                    {onAlternarTema ? (
+                        <BotaoTemaPublico tema={tema} onAlternarTema={onAlternarTema} />
+                    ) : null}
 
-                <div
-                    className={cn(
-                        "w-full items-center justify-between gap-6 md:flex md:w-auto md:flex-1 md:justify-end",
-                        menuAberto ? "grid border-t border-border-muted pt-3 md:border-t-0 md:pt-0" : "hidden md:flex",
+                    {onAbrirDemo ? (
+                        <button
+                            type="button"
+                            onClick={onAbrirDemo}
+                            className={`cursor-pointer ${CTA_SECUNDARIO_CLASS}`}
+                        >
+                            Conheça o Constructo
+                        </button>
+                    ) : (
+                        <a href="#fechamento" className={CTA_SECUNDARIO_CLASS}>
+                            Conheça o Constructo
+                        </a>
                     )}
-                    id="navegacao-publica"
-                >
-                    <nav aria-label="Navegação da página inicial">
-                        <ul className="m-0 flex list-none flex-col gap-2 p-0 md:flex-row md:items-center md:gap-6">
-                            {linksNavegacao.map(({ rotulo, destino }) => (
-                                <li key={destino}>
-                                    <a
-                                        href={destino}
-                                        onClick={() => setMenuAberto(false)}
-                                        className="block rounded px-1 py-1 text-[14px] font-medium text-foreground no-underline transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                                    >
-                                        {rotulo}
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </nav>
 
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                        <Link
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border-control bg-card px-4 py-2 text-[14px] font-semibold text-foreground-strong no-underline transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                            to="/login"
-                        >
-                            Entrar
-                        </Link>
-                        <Link
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 py-2 text-[14px] font-semibold text-white no-underline shadow-xs transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                            to="/cadastro"
-                        >
-                            Começar agora
-                        </Link>
-                    </div>
+                    <Link
+                        to="/login"
+                        className="inline-flex items-center justify-center rounded-lg border border-[var(--lp-gold-border)] bg-[var(--lp-surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--lp-gold-text)] transition-colors hover:border-[var(--lp-gold)] hover:bg-[var(--lp-gold)] hover:text-[var(--lp-btn-gold-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-gold)] sm:px-5 sm:py-2.5 sm:text-sm"
+                    >
+                        Acessar plataforma
+                    </Link>
                 </div>
             </div>
         </header>
-    );
-}
-
-function IconeMenu(props: IconeProps) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
-            <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-    );
-}
-
-function IconeFechar(props: IconeProps) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
-            <path d="m6 6 12 12M18 6 6 18" />
-        </svg>
     );
 }

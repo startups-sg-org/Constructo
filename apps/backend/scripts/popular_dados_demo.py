@@ -482,6 +482,11 @@ async def popular(senha: str, diretorio_imagens: Path) -> None:
 
         await session.flush()
         await garantir_contratos_e_medicoes_demo(session)
+        from scripts.popular_financeiro_demo import garantir_financeiro_demo
+        from scripts.popular_vitrine_demo import garantir_vitrine_demo
+
+        await garantir_financeiro_demo(session)
+        await garantir_vitrine_demo(session)
         await session.commit()
         print("Massa demo inserida com sucesso.")
         print(f"Login administrador: {EMAIL_MARCADOR}")

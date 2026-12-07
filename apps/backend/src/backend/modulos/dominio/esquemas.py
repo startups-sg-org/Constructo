@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .regras import EstadoProtocolo, ProgressStatus, StatusEmpreendimento, TipoLocal
 
@@ -632,3 +632,96 @@ class VinculoGestor(BaseModel):
 class VinculoComprador(BaseModel):
     usuario_id: int
     local_obra_id: int
+
+
+class EmpreendimentoVitrineConfigAtualizar(BaseModel):
+    publico_vitrine: bool | None = None
+    destaque_vitrine: bool | None = None
+    construtora_nome: str | None = Field(default=None, max_length=160)
+    cidade_uf: str | None = Field(default=None, max_length=120)
+    tipologia: str | None = Field(default=None, max_length=60)
+    previsao_entrega: str | None = Field(default=None, max_length=40)
+    area_total_m2: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    capa_url: str | None = Field(default=None, max_length=500)
+    contato_comercial: str | None = Field(default=None, max_length=255)
+
+    @field_validator(
+        "construtora_nome",
+        "cidade_uf",
+        "tipologia",
+        "previsao_entrega",
+        "capa_url",
+        "contato_comercial",
+    )
+    @classmethod
+    def normalizar_texto(cls, valor: str | None) -> str | None:
+        if valor is None:
+            return None
+        return valor.strip() or None
+
+
+class EmpreendimentoVitrineConfigLer(Leitura):
+    publico_vitrine: bool = False
+    destaque_vitrine: bool = False
+    construtora_nome: str | None = None
+    cidade_uf: str | None = None
+    tipologia: str | None = None
+    previsao_entrega: str | None = None
+    area_total_m2: Decimal | None = None
+    capa_url: str | None = None
+    contato_comercial: str | None = None
+
+
+class EmpreendimentoVitrineLer(Leitura):
+    nome: str
+    descricao: str | None = None
+    endereco: str | None = None
+    cidade_uf: str | None = None
+    construtora_nome: str | None = None
+    tipologia: str | None = None
+    status: StatusEmpreendimento
+    previsao_entrega: str | None = None
+    area_total_m2: Decimal | None = None
+    capa_url: str | None = None
+    contato_comercial: str | None = None
+    destaque_vitrine: bool = False
+    total_torres: int = 0
+    total_pavimentos: int = 0
+    total_unidades: int = 0
+    percentual_fisico: Decimal = Decimal("0.00")
+    etapa_atual: str | None = None
+    auditoria_em_dia: bool = False
+
+
+class LeadConstrutoraCriar(BaseModel):
+    nome: str = Field(min_length=2, max_length=160)
+    empresa: str = Field(min_length=2, max_length=200)
+    email: EmailStr
+    telefone: str | None = Field(default=None, max_length=30)
+    empreendimento_id: int | None = Field(default=None, gt=0)
+    mensagem: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("nome", "empresa")
+    @classmethod
+    def validar_obrigatorio(cls, valor: str) -> str:
+        limpo = valor.strip()
+        if not limpo:
+            raise ValueError("Campo obrigatório")
+        return limpo
+
+    @field_validator("telefone", "mensagem")
+    @classmethod
+    def normalizar_opcional(cls, valor: str | None) -> str | None:
+        if valor is None:
+            return None
+        return valor.strip() or None
+
+
+class LeadConstrutoraLer(Leitura):
+    nome: str
+    empresa: str
+    email: str
+    telefone: str | None = None
+    empreendimento_id: int | None = None
+    mensagem: str | None = None
+    criado_em: datetime

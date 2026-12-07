@@ -1,12 +1,15 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -48,6 +51,19 @@ class Empreendimento(Base):
     descricao: Mapped[str | None] = mapped_column(Text)
     endereco: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="PLANEJADO")
+    publico_vitrine: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false", index=True
+    )
+    destaque_vitrine: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    construtora_nome: Mapped[str | None] = mapped_column(String(160))
+    cidade_uf: Mapped[str | None] = mapped_column(String(120))
+    tipologia: Mapped[str | None] = mapped_column(String(60))
+    previsao_entrega: Mapped[str | None] = mapped_column(String(40))
+    area_total_m2: Mapped[Decimal | None] = mapped_column(Numeric(precision=12, scale=2))
+    capa_url: Mapped[str | None] = mapped_column(String(500))
+    contato_comercial: Mapped[str | None] = mapped_column(String(255))
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -334,4 +350,20 @@ class UsuarioUnidade(Base):
     )
     local_obra_id: Mapped[int] = mapped_column(
         ForeignKey("locais_obra.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class LeadConstrutora(Base):
+    __tablename__ = "leads_construtoras"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(160), nullable=False)
+    empresa: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    telefone: Mapped[str | None] = mapped_column(String(30))
+    empreendimento_id: Mapped[int | None] = mapped_column(
+        ForeignKey("empreendimentos.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    mensagem: Mapped[str | None] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

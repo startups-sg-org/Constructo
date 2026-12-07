@@ -1,171 +1,125 @@
-import type { CSSProperties } from "react";
-import { Link } from "react-router-dom";
-import { IconeDocumento, IconeMedicao, IconeObra, SetaDireita } from "./icons";
+function IconeCasaDourada({ className = "h-3.5 w-3.5" }: { className?: string }) {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+            className={className}
+        >
+            <path d="M11.47 3.84a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.06l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 0 0 1.061 1.06l8.69-8.69Z" />
+            <path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.43Z" />
+        </svg>
+    );
+}
 
-export default function HeroSection() {
+export function HeroSection() {
     return (
         <section
-            className="scroll-mt-20 px-6 py-16 lg:py-24"
             id="inicio"
-            aria-labelledby="titulo-inicio"
+            className="relative overflow-hidden bg-[var(--lp-bg-primary)] pt-[72px] transition-colors duration-200 lg:flex lg:min-h-[680px] lg:items-center xl:min-h-[720px]"
         >
-            <div className="mx-auto grid max-w-[1180px] items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
-                <div className="grid gap-6">
-                    <p className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/20 bg-surface-selected px-3.5 py-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">
-                        <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
-                        Sua obra sob controle
-                    </p>
-                    <h1
-                        id="titulo-inicio"
-                        className="m-0 font-display text-[clamp(2.25rem,4.8vw,3.75rem)] font-bold leading-[1.06] tracking-[-0.03em] text-foreground-strong [&_em]:not-italic [&_em]:text-brand"
-                    >
-                        Gestão de obras <em>simples e transparente.</em>
-                    </h1>
-                    <p className="m-0 max-w-xl text-[17px] leading-7 text-foreground-muted">
-                        Acompanhe obras, contratos, medições e progresso em um único lugar.
-                        Informação clara para decisões mais seguras, do planejamento à entrega.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3" aria-label="Ações principais">
-                        <a
-                            className="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-brand px-6 py-3 text-[15px] font-semibold text-white no-underline shadow-sm transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-2"
-                            href="#recursos"
-                        >
-                            Conhecer a plataforma
-                            <SetaDireita />
-                        </a>
-                        <Link
-                            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border-control bg-card px-6 py-3 text-[15px] font-semibold text-foreground-strong no-underline transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                            to="/login"
-                        >
-                            Entrar
-                        </Link>
+            {/* Desktop (lg+): imagem arquitetônica em tela cheia na direita, preservando brilho e contraste */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block"
+            >
+                <img
+                    src="/images/hero-architecture.jpg"
+                    alt="Arquitetura contemporânea noturna de edifício gerido pelo Constructo"
+                    className="hero-architecture-photo h-full w-full object-cover object-[82%_center]"
+                />
+
+                {/* Gradiente adaptado ao tema apenas na região esquerda de leitura e transição suave */}
+                <div className="hero-scrim-left absolute inset-0" />
+                <div className="hero-scrim-bottom absolute inset-x-0 bottom-0 h-16" />
+            </div>
+
+            {/* Linha arquitetônica dourada na transição entre texto e edifício */}
+            <svg
+                aria-hidden="true"
+                viewBox="0 0 240 720"
+                fill="none"
+                preserveAspectRatio="none"
+                className="pointer-events-none hidden lg:absolute lg:inset-y-0 lg:left-[38%] lg:z-[2] lg:block lg:h-full lg:w-52 xl:left-[40%]"
+            >
+                <defs>
+                    <linearGradient id="hero-seam-gold" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--lp-gold)" stopOpacity="0" />
+                        <stop offset="18%" stopColor="var(--lp-gold)" stopOpacity="0.65" />
+                        <stop offset="82%" stopColor="var(--lp-gold)" stopOpacity="0.45" />
+                        <stop offset="100%" stopColor="var(--lp-gold)" stopOpacity="0" />
+                    </linearGradient>
+                </defs>
+                <path
+                    d="M210 0 L52 304 Q32 346 56 388 L175 720"
+                    stroke="url(#hero-seam-gold)"
+                    strokeWidth="1.25"
+                />
+            </svg>
+
+            <div className="relative z-10 mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-10 xl:px-12">
+                <div className="grid grid-cols-1 items-center gap-8 pt-10 pb-8 sm:pt-12 sm:pb-10 md:min-h-[560px] md:grid-cols-[minmax(0,48fr)_minmax(0,52fr)] md:gap-6 md:py-0 lg:block">
+                    {/* Lado esquerdo (~45%): conteúdo editorial verticalmente centralizado */}
+                    <div className="min-w-0 md:py-12 lg:w-[46%] lg:py-16 xl:w-[45%]">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lp-gold-border)] bg-[var(--lp-surface-muted)]/90 px-4 py-1.5 text-xs font-medium tracking-[0.02em] text-[var(--lp-gold-text)]">
+                            <IconeCasaDourada className="h-3.5 w-3.5 shrink-0 text-[var(--lp-gold)]" />
+                            <span>Construção inteligente</span>
+                        </div>
+
+                        <h1 className="mt-5 max-w-[560px] font-[var(--font-luxury-display)] text-[clamp(2rem,3.4vw,3.35rem)] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--lp-text-primary)]">
+                            Sua obra merece mais controle.{" "}
+                            <span className="text-[var(--lp-gold)]">
+                                Seu cliente merece mais transparência.
+                            </span>
+                        </h1>
+
+                        <p className="mt-5 max-w-[500px] text-[15px] leading-[1.68] text-[var(--lp-text-body)] sm:text-base">
+                            Conecte gestão, execução e acompanhamento em uma única plataforma.
+                            Organize empreendimentos, contratos, medições e evidências, enquanto
+                            aproxima seus compradores da evolução de cada obra.
+                        </p>
+
+                        <div className="mt-7">
+                            <a
+                                href="#diferenciais"
+                                className="inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-xl bg-[var(--lp-gold)] px-7 py-3.5 text-sm font-semibold text-[var(--lp-btn-gold-text)] transition-colors duration-200 hover:bg-[var(--lp-gold-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-gold)]"
+                            >
+                                <span>Descubra como funciona</span>
+                                <span aria-hidden="true" className="text-base leading-none">
+                                    →
+                                </span>
+                            </a>
+                        </div>
+
+                        <p className="mt-5 text-xs font-medium text-[var(--lp-text-muted)] sm:text-sm">
+                            Mais organização para quem constrói. Mais confiança para quem compra.
+                        </p>
                     </div>
-                    <ul className="m-0 flex flex-wrap list-none gap-6 p-0 text-[14px] font-medium text-foreground [&>li]:inline-flex [&>li]:items-center [&>li]:gap-2 [&>li>svg]:h-4 [&>li>svg]:w-4 [&>li>svg]:fill-none [&>li>svg]:stroke-brand [&>li>svg]:stroke-[2.2]" aria-label="Benefícios da plataforma">
-                        <li><IconeConfirmacao /> Visão em tempo real</li>
-                        <li><IconeConfirmacao /> Dados centralizados</li>
-                    </ul>
+
+                    {/* Mobile e Tablet (< lg): bloco visual dedicado sem sobreposição */}
+                    <div className="relative h-[300px] w-full overflow-hidden sm:h-[360px] md:h-full md:min-h-[560px] lg:hidden">
+                        <img
+                            src="/images/hero-architecture.jpg"
+                            alt="Arquitetura contemporânea noturna de edifício gerido pelo Constructo"
+                            className="hero-architecture-photo h-full w-full object-cover object-[76%_center]"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="hero-scrim-left pointer-events-none absolute inset-y-0 left-0 hidden w-[38%] md:block"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="hero-scrim-top pointer-events-none absolute inset-x-0 top-0 h-14"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="hero-scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 h-16"
+                        />
+                    </div>
                 </div>
-                <PreviewSistema />
             </div>
         </section>
     );
 }
 
-function PreviewSistema() {
-    return (
-        <div
-            className="relative"
-            role="img"
-            aria-label="Preview do painel de gestão do Constructo"
-        >
-            <div className="overflow-hidden rounded-2xl border border-border-card bg-card shadow-xl">
-                <div className="flex items-center justify-between gap-3 border-b border-border-muted bg-subtle px-4 py-3">
-                    <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground-strong">
-                        <span className="grid h-7 w-7 place-items-center rounded-md bg-brand text-[13px] font-bold text-white">C</span>
-                        <span>Constructo</span>
-                    </div>
-                    <div className="hidden flex-1 items-center gap-2 rounded-md border border-border-muted bg-card px-3 py-1.5 text-[12px] text-foreground-muted sm:flex [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-2" aria-hidden="true">
-                        <IconeBusca />
-                        Buscar no painel...
-                    </div>
-                    <div className="grid h-7 w-7 place-items-center rounded-full bg-surface-selected text-[11px] font-semibold text-brand" aria-hidden="true">MS</div>
-                </div>
-
-                <div className="grid gap-4 p-4 sm:grid-cols-[120px_minmax(0,1fr)]">
-                    <aside className="hidden gap-1 border-r border-border-muted pr-3 text-[12px] text-foreground-muted sm:grid sm:content-start [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:rounded-md [&>span]:px-2 [&>span]:py-1.5 [&>span.ativo]:bg-surface-selected [&>span.ativo]:font-semibold [&>span.ativo]:text-brand [&>span>svg]:h-3.5 [&>span>svg]:w-3.5 [&>span>svg]:fill-none [&>span>svg]:stroke-current [&>span>svg]:stroke-[1.8]" aria-hidden="true">
-                        <span className="ativo"><IconePainel /> Visão geral</span>
-                        <span><IconeObra /> Obras</span>
-                        <span><IconeDocumento /> Contratos</span>
-                        <span><IconeMedicao /> Medições</span>
-                    </aside>
-
-                    <div className="grid gap-3">
-                        <div className="flex items-center justify-between gap-2">
-                            <div>
-                                <small className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-foreground-muted">VISÃO GERAL</small>
-                                <strong className="text-[15px] text-foreground-strong">Olá, Marina!</strong>
-                            </div>
-                            <span className="rounded-md bg-brand px-2.5 py-1 text-[11px] font-semibold text-white">+ Nova obra</span>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2">
-                            <Indicador rotulo="Obras ativas" valor="12" variacao="+2 este mês" />
-                            <Indicador rotulo="Progresso médio" valor="68%" variacao="+8% este mês" />
-                            <Indicador rotulo="Medições" valor="24" variacao="3 pendentes" destaque />
-                        </div>
-
-                        <div className="grid gap-2.5 sm:grid-cols-2">
-                            <div className="grid gap-2 rounded-lg border border-border-muted bg-subtle p-3">
-                                <div className="flex items-center justify-between text-[11px]">
-                                    <span className="font-semibold text-foreground-strong">Progresso das obras</span>
-                                    <small className="text-foreground-muted">Últimos 6 meses</small>
-                                </div>
-                                <div className="flex h-16 items-end gap-1.5" aria-hidden="true">
-                                    {[42, 56, 48, 70, 62, 84].map((altura, indice) => (
-                                        <span
-                                            key={indice}
-                                            className="flex-1 rounded-t bg-brand/80"
-                                            style={{ height: `${altura}%` } as CSSProperties}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="grid gap-1.5 rounded-lg border border-border-muted bg-subtle p-3">
-                                <div className="flex items-center justify-between text-[11px]">
-                                    <span className="font-semibold text-foreground-strong">Obra em destaque</span>
-                                    <small className="text-brand">Ver detalhes</small>
-                                </div>
-                                <strong className="text-[13px] text-foreground-strong">Residencial Aurora</strong>
-                                <small className="text-[11px] text-foreground-muted">Palmas, TO</small>
-                                <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
-                                    <span className="block h-full w-3/4 rounded-full bg-brand" />
-                                </div>
-                                <small className="text-[11px] text-foreground-muted">Previsão de entrega: Dez/26</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div className="mt-3 inline-flex items-center gap-3 rounded-xl border border-border-card bg-card px-4 py-2.5 shadow-md sm:absolute sm:-bottom-4 sm:right-4 sm:mt-0">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-success-bg text-success [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-2"><IconeTendencia /></span>
-                <div>
-                    <small className="block text-[11px] text-foreground-muted">Progresso geral</small>
-                    <strong className="text-[14px] text-foreground-strong">+12,5%</strong>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function Indicador({ rotulo, valor, variacao, destaque = false }: {
-    rotulo: string;
-    valor: string;
-    variacao: string;
-    destaque?: boolean;
-}) {
-    return (
-        <div className="grid gap-0.5 rounded-lg border border-border-muted bg-subtle p-2">
-            <small className="text-[10px] text-foreground-muted">{rotulo}</small>
-            <strong className="text-[16px] font-bold text-foreground-strong">{valor}</strong>
-            <span className={destaque ? "text-[10px] font-medium text-warning" : "text-[10px] font-medium text-success"}>{variacao}</span>
-        </div>
-    );
-}
-
-function IconeConfirmacao() {
-    return <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5.5 10 3 3 6-6" /></svg>;
-}
-
-function IconeBusca() {
-    return <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5" /><path d="m12.5 12.5 4 4" /></svg>;
-}
-
-function IconePainel() {
-    return <svg viewBox="0 0 20 20"><rect x="3" y="3" width="5" height="5" /><rect x="12" y="3" width="5" height="5" /><rect x="3" y="12" width="5" height="5" /><rect x="12" y="12" width="5" height="5" /></svg>;
-}
-
-function IconeTendencia() {
-    return <svg viewBox="0 0 24 24"><path d="m4 16 5-5 4 4 7-8M15 7h5v5" /></svg>;
-}
+export default HeroSection;
