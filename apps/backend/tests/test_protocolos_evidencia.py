@@ -31,6 +31,7 @@ from backend.modulos.dominio.servicos import (
     avaliar_protocolo_do_progresso,
     buscar_protocolo_evidencia,
     concluir_progresso,
+    consultar_protocolo_do_marco,
     criar_item_protocolo,
     criar_protocolo_evidencia,
     registrar_evidencia,
@@ -241,10 +242,11 @@ def test_vinculo_pode_ser_substituido_removido_e_sem_protocolo_nao_bloqueia():
                 await vincular_protocolo_ao_marco(
                     session, marco.id, MarcoProtocoloVincular(protocolo_evidencia_id=segundo.id)
                 )
-                assert marco.protocolo_evidencia_id == segundo.id
+                assert (await consultar_protocolo_do_marco(session, marco.id)).id == segundo.id
                 await vincular_protocolo_ao_marco(
                     session, marco.id, MarcoProtocoloVincular(protocolo_evidencia_id=None)
                 )
+                assert await consultar_protocolo_do_marco(session, marco.id) is None
                 await alterar_estado(session, progresso.id, EstadoMarco.EM_ANDAMENTO)
                 status = await avaliar_protocolo_do_progresso(session, progresso.id)
                 assert status["estado"] == EstadoProtocolo.SEM_PROTOCOLO

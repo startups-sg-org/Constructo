@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.modulos.dominio.modelos import Evidencia, LocalObra, Marco, ProgressoMarco
 from backend.modulos.dominio.regras import Papel, TipoLocal
 from backend.modulos.dominio.servicos import (
+    ProtocoloIncompletoError,
     exigir_marco_do_empreendimento,
     pode_gerir,
     pode_ler_unidade,
@@ -381,8 +382,9 @@ async def validar_conclusao_progresso(
         detalhes: list[str] = []
         if not status["quantidade_atendida"]:
             detalhes.append(
-                "quantidade mínima "
-                f"({status['evidencias_registradas']}/{status['quantidade_minima']})"
+                "quantidade mínima: "
+                f"{status['evidencias_registradas']} de "
+                f"{status['quantidade_minima']} evidências"
             )
         if not status["itens_obrigatorios_atendidos"]:
             nomes = ", ".join(item["nome"] for item in status["itens_pendentes"])
@@ -391,9 +393,7 @@ async def validar_conclusao_progresso(
             pendencias.append(f"Protocolo '{protocolo.nome}': {'; '.join(detalhes)}")
 
     if pendencias:
-        raise ValueError(
-            "Não foi possível concluir o marco. Pendências: " + " | ".join(pendencias)
-        )
+        raise ProtocoloIncompletoError(pendencias)
 
 
 async def registrar_evidencia_no_item(
