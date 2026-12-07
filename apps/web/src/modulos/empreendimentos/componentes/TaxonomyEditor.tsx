@@ -24,7 +24,7 @@ const estilos = {
     statusPagina: "w-max flex-none rounded border border-border-control bg-surface-muted px-2 py-1 text-[12px] text-foreground-muted",
     areaTrabalho: "grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_15rem]",
     areaConfiguracao: "grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[13rem_minmax(0,1fr)]",
-    painel: "ds-panel min-w-0 overflow-hidden p-0!",
+    painel: "ds-panel min-w-0 overflow-hidden p-0",
     painelNavegacao: "md:col-start-1 md:row-start-1",
     painelHierarquia: "md:col-start-2 md:row-start-1",
     painelDetalhes: "md:col-span-2 md:row-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1",
@@ -36,7 +36,7 @@ const estilos = {
     conteudoNavegacao: "grid gap-3 p-3",
     busca: "relative min-w-0",
     iconeBusca: "pointer-events-none absolute inset-y-0 left-2.5 grid place-items-center text-[12px] text-foreground-muted",
-    campoBusca: "ds-dark-field h-9 w-full bg-surface-muted! pl-8! text-[12px] placeholder:text-foreground-muted",
+    campoBusca: "h-9 w-full rounded-md border border-border-control bg-subtle py-1.5 pl-8 pr-3 text-[12px] text-foreground-strong shadow-none placeholder:text-foreground-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20",
     itemNavegacao: "ds-focus-ring-offset flex w-full min-w-0 items-center gap-2.5 rounded-md border border-accent/45 bg-accent/10 p-2.5 text-left text-foreground",
     iconeNavegacao: "grid size-7 flex-none place-items-center rounded bg-surface-hover text-accent",
     textoNavegacao: "grid min-w-0 gap-0.5",
@@ -87,11 +87,11 @@ const estilos = {
     campoFormulario: "grid min-w-0 gap-1",
     campoAmplo: "col-span-full max-sm:col-auto",
     rotuloCampo: "text-[11px] font-medium text-foreground-muted",
-    controleFormulario: "ds-dark-field w-full min-w-0 bg-surface-muted! text-[13px]",
-    textareaFormulario: "ds-dark-field w-full min-w-0 resize-y bg-surface-muted! text-[13px]",
-    erroFormulario: "m-0 rounded-md border border-[#f85149]/45 bg-[#f85149]/10 px-2.5 py-2 text-[12px] text-[#ff7b72]",
+    controleFormulario: "w-full min-w-0 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[13px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20",
+    textareaFormulario: "min-h-20 w-full min-w-0 resize-y rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[13px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20",
+    erroFormulario: "m-0 rounded-md border border-[#efc4c0] bg-constructo-erro-fundo px-2.5 py-2 text-[12px] text-constructo-erro",
     erroCampo: "m-0 text-[11px] text-error",
-    sucessoFormulario: "m-0 rounded-md border border-[#3fb950]/45 bg-[#3fb950]/10 px-2.5 py-2 text-[12px] text-[#56d364]",
+    sucessoFormulario: "m-0 rounded-md border border-[#bfe2d4] bg-constructo-sucesso-fundo px-2.5 py-2 text-[12px] text-constructo-sucesso",
     acoesFormulario: "flex justify-end gap-2 border-t border-border-muted pt-3",
     botaoCancelar: "ds-focus-ring-offset min-h-9 rounded-md border border-border-control bg-surface-hover px-3 py-1.5 text-[12px] font-semibold text-foreground-strong disabled:cursor-wait disabled:opacity-60",
     botaoSalvar: "ds-focus-ring-offset min-h-9 rounded-md border border-action-primary bg-action-primary px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-action-primary-hover disabled:cursor-wait disabled:opacity-60",
@@ -111,8 +111,8 @@ const estilos = {
 
 const estilosTipo = {
     etapa: "text-accent",
-    subetapa: "text-[#a371f7]",
-    marco: "text-[#e3b341]",
+    subetapa: "text-[#6d48c7]",
+    marco: "text-warning-700",
 } as const;
 
 function itemEhEtapa(item: ItemTaxonomia): item is Etapa {

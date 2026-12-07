@@ -8,9 +8,15 @@ import { useForm } from "react-hook-form";
 import { Form, Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router-dom";
 
 import CabecalhoSecao from "../../../componentes/CabecalhoSecao/CabecalhoSecao";
+import {
+    Button,
+    FeedbackBanner,
+    Input,
+    Select,
+    Textarea,
+} from "../../../componentes/ui";
 import type { EmpreendimentoActionData } from "../../../features/empreendimentos/empreendimentos.action";
 import { carregarEmpreendimento } from "../../../features/empreendimentos/empreendimentos.loader";
-import "./FormularioEmpreendimento.css";
 
 export default function FormularioEdicaoEmpreendimento() {
     const empreendimento = useLoaderData<typeof carregarEmpreendimento>();
@@ -53,7 +59,7 @@ export default function FormularioEdicaoEmpreendimento() {
     }, [actionData, reset, setError]);
 
     return (
-        <section className="empreendimento-card superficie-painel" aria-labelledby="editar-empreendimento-titulo">
+        <section className="ds-panel grid gap-5 p-6" aria-labelledby="editar-empreendimento-titulo">
             <CabecalhoSecao
                 etiqueta="Dados atuais"
                 titulo="Editar empreendimento"
@@ -64,7 +70,7 @@ export default function FormularioEdicaoEmpreendimento() {
 
             <Form
                 method="patch"
-                className="empreendimento-form"
+                className="grid gap-4 md:grid-cols-3"
                 noValidate
                 aria-busy={enviando}
                 onSubmit={handleSubmit((dados) => {
@@ -76,46 +82,78 @@ export default function FormularioEdicaoEmpreendimento() {
                     submit(formulario, { method: "patch" });
                 })}
             >
-                <div className="campo empreendimento-form__nome">
-                    <label htmlFor="editar-obra-nome">Nome <span aria-hidden="true">*</span></label>
-                    <input id="editar-obra-nome" disabled={enviando} {...register("nome")} />
-                    {errors.nome && <span role="alert">{errors.nome.message}</span>}
-                </div>
+                <Input
+                    id="editar-obra-nome"
+                    label="Nome"
+                    required
+                    disabled={enviando}
+                    error={errors.nome?.message}
+                    wrapperClassName="md:col-span-2"
+                    {...register("nome")}
+                />
 
-                <div className="campo">
-                    <label htmlFor="editar-obra-status">Status <span aria-hidden="true">*</span></label>
-                    <select id="editar-obra-status" disabled={enviando} {...register("status")}>
-                        <option value="PLANEJADO">Planejado</option>
-                        <option value="EM_ANDAMENTO">Em andamento</option>
-                        <option value="CONCLUIDO">Concluído</option>
-                        <option value="INATIVO">Inativo</option>
-                    </select>
-                </div>
+                <Select
+                    id="editar-obra-status"
+                    label="Status"
+                    required
+                    disabled={enviando}
+                    {...register("status")}
+                >
+                    <option value="PLANEJADO">Planejado</option>
+                    <option value="EM_ANDAMENTO">Em andamento</option>
+                    <option value="CONCLUIDO">Concluído</option>
+                    <option value="INATIVO">Inativo</option>
+                </Select>
 
-                <div className="campo empreendimento-form__largo">
-                    <label htmlFor="editar-obra-endereco">Endereço</label>
-                    <input id="editar-obra-endereco" disabled={enviando} {...register("endereco")} />
-                    {errors.endereco && <span role="alert">{errors.endereco.message}</span>}
-                </div>
+                <Input
+                    id="editar-obra-endereco"
+                    label="Endereço"
+                    disabled={enviando}
+                    error={errors.endereco?.message}
+                    wrapperClassName="md:col-span-3"
+                    {...register("endereco")}
+                />
 
-                <div className="campo empreendimento-form__largo">
-                    <label htmlFor="editar-obra-descricao">Descrição</label>
-                    <textarea id="editar-obra-descricao" rows={4} disabled={enviando} {...register("descricao")} />
-                    {errors.descricao && <span role="alert">{errors.descricao.message}</span>}
-                </div>
+                <Textarea
+                    id="editar-obra-descricao"
+                    label="Descrição"
+                    rows={4}
+                    disabled={enviando}
+                    error={errors.descricao?.message}
+                    wrapperClassName="md:col-span-3"
+                    {...register("descricao")}
+                />
 
                 {actionData?.ok && (
-                    <p className="empreendimento-form__sucesso feedback-painel feedback-painel--sucesso" role="status">
-                        Empreendimento “{actionData.empreendimento.nome}” atualizado com sucesso.
-                    </p>
+                    <FeedbackBanner
+                        variant="success"
+                        className="md:col-span-3"
+                        message={`Empreendimento “${actionData.empreendimento.nome}” atualizado com sucesso.`}
+                    />
                 )}
-                {actionData?.erro && <p className="empreendimento-form__erro feedback-painel feedback-painel--erro" role="alert">{actionData.erro}</p>}
+                {actionData?.erro && (
+                    <FeedbackBanner
+                        variant="error"
+                        className="md:col-span-3"
+                        message={actionData.erro}
+                    />
+                )}
 
-                <div className="empreendimento-form__acoes barra-acoes">
-                    <Link className="botao secundario" to="/admin/obras">Cancelar</Link>
-                    <button className="botao primario" type="submit" disabled={enviando}>
-                        {enviando ? "Salvando..." : "Salvar alterações"}
-                    </button>
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-muted pt-4 md:col-span-3">
+                    <Link
+                        className="ds-focus-ring-offset inline-flex min-h-10 items-center justify-center rounded-md border border-border-control bg-card px-4 py-2 text-[14px] font-medium text-foreground-strong no-underline transition-colors hover:bg-surface-hover"
+                        to="/admin/obras"
+                    >
+                        Cancelar
+                    </Link>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        isLoading={enviando}
+                        loadingText="Salvando..."
+                    >
+                        Salvar alterações
+                    </Button>
                 </div>
             </Form>
         </section>

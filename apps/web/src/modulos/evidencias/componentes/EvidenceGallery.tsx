@@ -201,7 +201,7 @@ export default function EvidenceGallery({ empreendimentoId }: EvidenceGalleryPro
                 <div className="grid gap-1.5">
                     <label className="text-[11px] font-semibold text-foreground-muted" htmlFor="evidencia-busca">Buscar evidências</label>
                     <input
-                        className="ds-dark-field bg-surface-muted! text-[12px]! placeholder:text-foreground-muted"
+                        className="min-h-9 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[12px] text-foreground-strong shadow-none placeholder:text-foreground-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         id="evidencia-busca"
                         type="search"
                         value={busca}
@@ -215,7 +215,7 @@ export default function EvidenceGallery({ empreendimentoId }: EvidenceGalleryPro
                 <div className="grid gap-1.5">
                     <label className="text-[11px] font-semibold text-foreground-muted" htmlFor="evidencia-local">Local</label>
                     <select
-                        className="ds-dark-field bg-surface-muted! text-[12px]!"
+                        className="min-h-9 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[12px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         id="evidencia-local"
                         value={camposFiltro.localObraId}
                         onChange={(evento) => setCamposFiltro({
@@ -232,7 +232,7 @@ export default function EvidenceGallery({ empreendimentoId }: EvidenceGalleryPro
                 <div className="grid gap-1.5">
                     <label className="text-[11px] font-semibold text-foreground-muted" htmlFor="evidencia-marco">Marco</label>
                     <select
-                        className="ds-dark-field bg-surface-muted! text-[12px]!"
+                        className="min-h-9 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[12px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         id="evidencia-marco"
                         value={camposFiltro.marcoId}
                         onChange={(evento) => setCamposFiltro({
@@ -249,7 +249,7 @@ export default function EvidenceGallery({ empreendimentoId }: EvidenceGalleryPro
                 <div className="grid gap-1.5">
                     <label className="text-[11px] font-semibold text-foreground-muted" htmlFor="evidencia-data-inicio">Capturada a partir de</label>
                     <input
-                        className="ds-dark-field bg-surface-muted! text-[12px]!"
+                        className="min-h-9 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[12px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         id="evidencia-data-inicio"
                         type="date"
                         value={camposFiltro.dataInicio}
@@ -263,7 +263,7 @@ export default function EvidenceGallery({ empreendimentoId }: EvidenceGalleryPro
                 <div className="grid gap-1.5">
                     <label className="text-[11px] font-semibold text-foreground-muted" htmlFor="evidencia-data-fim">Capturada até</label>
                     <input
-                        className="ds-dark-field bg-surface-muted! text-[12px]!"
+                        className="min-h-9 rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[12px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         id="evidencia-data-fim"
                         type="date"
                         value={camposFiltro.dataFim}
@@ -373,13 +373,30 @@ type EvidenceDetailsProps = {
 
 function EvidenceDetails({ evidencia, imagemComErro, onImagemErro, onFechar, onClicarFora }: EvidenceDetailsProps) {
     const urlImagem = obterUrlImagemValida(evidencia.arquivo_url);
+    const [isDesktopXl, setIsDesktopXl] = useState(() =>
+        typeof window !== "undefined" && typeof window.matchMedia === "function"
+            ? window.matchMedia("(min-width: 1280px)").matches
+            : false,
+    );
+
+    useEffect(() => {
+        if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+        const mq = window.matchMedia("(min-width: 1280px)");
+        const atualizar = () => setIsDesktopXl(mq.matches);
+        mq.addEventListener("change", atualizar);
+        return () => mq.removeEventListener("change", atualizar);
+    }, []);
 
     return (
-        <div className="fixed inset-0 z-40 bg-black/70 p-3 backdrop-blur-sm xl:static xl:z-auto xl:bg-transparent xl:p-0" role="presentation" onMouseDown={onClicarFora}>
+        <div
+            className="fixed inset-0 z-40 bg-black/70 p-3 backdrop-blur-sm xl:static xl:z-auto xl:bg-transparent xl:p-0"
+            role={!isDesktopXl ? "presentation" : undefined}
+            onMouseDown={onClicarFora}
+        >
         <section
             className="ds-panel relative grid h-full max-h-[calc(100vh-24px)] min-w-0 overflow-y-auto rounded-lg bg-surface shadow-2xl xl:sticky xl:top-4 xl:h-auto xl:max-h-[calc(100vh-32px)] xl:shadow-none"
-            role="dialog"
-            aria-modal="true"
+            role={!isDesktopXl ? "dialog" : "complementary"}
+            aria-modal={!isDesktopXl ? true : undefined}
             aria-labelledby="evidencia-detalhes-titulo"
         >
                         <header className="flex items-center justify-between border-b border-border-control px-4 py-3">

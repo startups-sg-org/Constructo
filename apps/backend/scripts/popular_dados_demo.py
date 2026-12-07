@@ -12,12 +12,33 @@ import argparse
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import func, select
 
 from backend.banco_de_dados.connections.database_postgres import postgres
 from backend.banco_de_dados.registro_modelos import registrar_modelos
+from backend.modulos.contracts.medicoes_repository import MedicoesRepo
+from backend.modulos.contracts.models import Contrato, Empresa
+from backend.modulos.contracts.repository import (
+    ContratosRepo,
+    EmpresaRepo,
+    ItensContratuaisRepo,
+)
+from backend.modulos.contracts.schema.contratos_schema import Contrato_FromRequest_Schema
+from backend.modulos.contracts.schema.empresas_schema import (
+    Empresa_FromRequest_Schema,
+    TipoEmpresaEnum,
+)
+from backend.modulos.contracts.schema.itens_contratuais_schemas import (
+    ItemContratual_FromRequest_Schema,
+)
+from backend.modulos.contracts.schema.medicoes_schema import (
+    BoletimMedicao_Create_Schema,
+    BoletimMedicao_ItensUpdate_Schema,
+    ItemBoletimMedicao_Input_Schema,
+)
 from backend.modulos.dominio.modelos import (
     Empreendimento,
     Etapa,
@@ -355,11 +376,12 @@ async def popular(senha: str, diretorio_imagens: Path) -> None:
         marcador = await session.scalar(select(Usuario.id).where(Usuario.email == EMAIL_MARCADOR))
         if marcador is not None:
             evidencias, publicacoes = await completar_empreendimento_destaque(session, imagens)
+            contratos_criados = await garantir_contratos_e_medicoes_demo(session)
             await session.commit()
-            if evidencias or publicacoes:
+            if evidencias or publicacoes or contratos_criados:
                 print(
-                    f"Dados de {EMPREENDIMENTO_DESTAQUE} completados: "
-                    f"{evidencias} evidências e {publicacoes} publicações."
+                    f"Base demo atualizada ({evidencias} evidências, "
+                    f"{publicacoes} publicações, {contratos_criados} contratos)."
                 )
             else:
                 print("A massa demo já está instalada; nenhum registro foi duplicado.")
@@ -458,6 +480,8 @@ async def popular(senha: str, diretorio_imagens: Path) -> None:
             if unidade is not None:
                 session.add(UsuarioUnidade(usuario_id=usuario.id, local_obra_id=unidade.id))
 
+        await session.flush()
+        await garantir_contratos_e_medicoes_demo(session)
         await session.commit()
         print("Massa demo inserida com sucesso.")
         print(f"Login administrador: {EMAIL_MARCADOR}")
@@ -482,6 +506,138 @@ async def exibir_resumo(session) -> None:
         for rotulo, modelo in modelos
     ]
     print("Totais no banco — " + " | ".join(totais))
+
+
+async def garantir_contratos_e_medicoes_demo(session) -> int:
+    empreendimento = await session.scalar(
+        select(Empreendimento).order_by(Empreendimento.id).limit(1)
+    )
+    if empreendimento is None:
+        return 0
+
+    contrato_existente = await session.scalar(
+        select(Contrato.id).where(Contrato.empreendimento_id == empreendimento.id)
+    )
+    if contrato_existente is not None:
+        return 0
+
+    emp_repo = EmpresaRepo()
+    contratante = await session.scalar(select(Empresa).where(Empresa.cnpj == "11222333000181"))
+    if contratante is None:
+        contratante_schema = await emp_repo.create_empresa(
+            session,
+            Empresa_FromRequest_Schema(
+                razao_social="Constructo Incorporadora Demo Ltda",
+                nome_fantasia="Constructo Incorporadora",
+                email="incorporadora.demo@example.com",
+                telefone="63999991000",
+                cnpj="11.222.333/0001-81",
+            ),
+            TipoEmpresaEnum.CONTRATANTE,
+        )
+        contratante_id = contratante_schema.id
+    else:
+        contratante_id = contratante.id
+
+    contratada = await session.scalar(select(Empresa).where(Empresa.cnpj == "44555666000199"))
+    if contratada is None:
+        contratada_schema = await emp_repo.create_empresa(
+            session,
+            Empresa_FromRequest_Schema(
+                razao_social="Alpha Estrutura & Acabamento Ltda",
+                nome_fantasia="Alpha Estrutura",
+                email="alpha.demo@example.com",
+                telefone="63999992000",
+                cnpj="44.555.666/0001-99",
+            ),
+            TipoEmpresaEnum.CONTRATADA,
+        )
+        contratada_id = contratada_schema.id
+    else:
+        contratada_id = contratada.id
+
+    contrato_repo = ContratosRepo()
+    contrato = await contrato_repo.create_contrato(
+        session,
+        Contrato_FromRequest_Schema(
+            empreendimento_id=empreendimento.id,
+            contratante_id=contratante_id,
+            contratado_id=contratada_id,
+            descricao="Execução global de fundação, estrutura e alvenaria.",
+            objeto="Empreitada Global — Torre A",
+            valor_total=Decimal("100000.00"),
+            bdi_padrao=Decimal("20.00"),
+        ),
+    )
+
+    etapas_raiz = list(
+        (
+            await session.scalars(
+                select(Etapa)
+                .join(Taxonomia, Etapa.taxonomia_id == Taxonomia.id)
+                .where(
+                    Taxonomia.empreendimento_id == empreendimento.id,
+                    Etapa.parent_id.is_(None),
+                )
+                .order_by(Etapa.ordem, Etapa.id)
+            )
+        ).all()
+    )
+
+    item_repo = ItensContratuaisRepo()
+    itens_criados = []
+    definicoes = [
+        ("Estacas e blocos de fundação", "m3", Decimal("120.0000"), Decimal("450.00")),
+        ("Estrutura de concreto armado fck 30 MPa", "m3", Decimal("250.0000"), Decimal("620.00")),
+        ("Alvenaria de vedação cerâmica", "m2", Decimal("850.0000"), Decimal("75.00")),
+    ]
+    for indice, (desc, unid, qtd, preco) in enumerate(definicoes):
+        etapa_id = etapas_raiz[indice].id if indice < len(etapas_raiz) else None
+        itens_criados.append(
+            await item_repo.create_item_contratual(
+                session,
+                contrato.id,
+                ItemContratual_FromRequest_Schema(
+                    etapa_id=etapa_id,
+                    descricao=desc,
+                    unidade=unid,
+                    quantidade=qtd,
+                    preco_unitario_sem_bdi=preco,
+                    bdi_percentual=Decimal("20.00"),
+                ),
+            )
+        )
+
+    med_repo = MedicoesRepo()
+    bm = await med_repo.criar_boletim(
+        session,
+        contrato.id,
+        BoletimMedicao_Create_Schema(
+            competencia="2026-11",
+            percentual_retencao=Decimal("5.00"),
+            percentual_reajuste=Decimal("2.50"),
+        ),
+    )
+    bm = await med_repo.registrar_itens(
+        session,
+        contrato.id,
+        bm.id,
+        BoletimMedicao_ItensUpdate_Schema(
+            itens=[
+                ItemBoletimMedicao_Input_Schema(
+                    item_contratual_id=itens_criados[0].id,
+                    quantidade_medida=Decimal("60.0000"),
+                ),
+                ItemBoletimMedicao_Input_Schema(
+                    item_contratual_id=itens_criados[1].id,
+                    quantidade_medida=Decimal("100.0000"),
+                ),
+            ]
+        ),
+    )
+    await med_repo.enviar_analise(session, contrato.id, bm.id)
+    await med_repo.aprovar_boletim(session, contrato.id, bm.id)
+    return 1
 
 
 def main() -> None:

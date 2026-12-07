@@ -10,16 +10,17 @@ import {
 
 export default function FeaturesSection() {
     return (
-        <section className="recursos" id="recursos" aria-labelledby="titulo-recursos">
-            <div className="recursos__cabecalho">
-                <p>Gestão integrada</p>
-                <h2 id="titulo-recursos">Tudo o que sua obra precisa em um só lugar.</h2>
-                <span>
-                    Recursos pensados para simplificar a rotina e dar mais segurança às suas decisões.
-                </span>
-            </div>
+        <section className="scroll-mt-20 bg-[#eff5f2] px-6 py-20" id="recursos" aria-labelledby="titulo-recursos">
+            <div className="mx-auto grid max-w-[1180px] gap-10">
+                <div className="grid max-w-2xl gap-2">
+                    <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.1em] text-brand">Gestão integrada</p>
+                    <h2 className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-tight tracking-[-0.025em] text-foreground-strong" id="titulo-recursos">Tudo o que sua obra precisa em um só lugar.</h2>
+                    <span className="text-[16px] leading-6 text-foreground-muted">
+                        Recursos pensados para simplificar a rotina e dar mais segurança às suas decisões.
+                    </span>
+                </div>
 
-            <div className="recursos__lista">
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 <FeatureCard
                     icone={<IconeObra />}
                     titulo="Gestão de obras"
@@ -50,6 +51,7 @@ export default function FeaturesSection() {
                     titulo="Informações centralizadas"
                     descricao="Reúna os dados da operação em um só lugar e tome decisões com mais segurança."
                 />
+                </div>
             </div>
         </section>
     );

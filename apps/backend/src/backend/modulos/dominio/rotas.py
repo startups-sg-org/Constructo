@@ -32,6 +32,7 @@ from .esquemas import (
     PavimentoCriar,
     ProgressoEmpreendimentoLer,
     ProgressoEtapaLer,
+    ProgressoLocalLer,
     ProgressoMarcoLer,
     TaxonomiaConfigurar,
     TaxonomiaLer,
@@ -41,6 +42,7 @@ from .esquemas import (
 from .modelos import LocalObra, ProgressoMarco
 from .regras import Papel
 from .servicos import (
+    ProtocoloIncompletoError,
     atualizar_empreendimento,
     atualizar_etapa,
     atualizar_local,
@@ -49,6 +51,7 @@ from .servicos import (
     buscar_local,
     buscar_taxonomia_do_empreendimento,
     calcular_progresso_etapa,
+    calcular_progresso_local,
     concluir_progresso,
     configurar_taxonomia,
     criar_empreendimento,
@@ -75,6 +78,7 @@ from .servicos import (
     vincular_gestor,
 )
 
+progresso_router = APIRouter(prefix="/api/admin/locais", tags=["progresso"])
 router = APIRouter(prefix="/empreendimentos", tags=["empreendimentos"])
 
 
@@ -164,7 +168,9 @@ async def consultar_taxonomias_disponiveis(
     return await listar_taxonomias_disponiveis(session)
 
 
-@router.post("/{empreendimento_id}/taxonomia/configurar", response_model=TaxonomiaLer, status_code=201)
+@router.post(
+    "/{empreendimento_id}/taxonomia/configurar", response_model=TaxonomiaLer, status_code=201
+)
 async def configurar_taxonomia_empreendimento(
     empreendimento_id: int,
     dados: TaxonomiaConfigurar,
@@ -178,7 +184,9 @@ async def configurar_taxonomia_empreendimento(
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 
 
-@router.post("/{empreendimento_id}/taxonomia/personalizar", response_model=TaxonomiaLer, status_code=201)
+@router.post(
+    "/{empreendimento_id}/taxonomia/personalizar", response_model=TaxonomiaLer, status_code=201
+)
 async def cadastrar_taxonomia_personalizada(
     empreendimento_id: int,
     dados: TaxonomiaPersonalizar,
@@ -247,7 +255,9 @@ async def editar_etapa_taxonomia(
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 
 
-@router.get("/{empreendimento_id}/taxonomia/etapas/{etapa_id}/marcos", response_model=list[MarcoLer])
+@router.get(
+    "/{empreendimento_id}/taxonomia/etapas/{etapa_id}/marcos", response_model=list[MarcoLer]
+)
 async def consultar_marcos_etapa(
     empreendimento_id: int,
     etapa_id: int,
@@ -358,6 +368,11 @@ async def concluir_progresso_marco(
         if local is None or local.empreendimento_id != empreendimento_id:
             raise ValueError("Progresso não pertence ao empreendimento")
         return progresso
+    except ProtocoloIncompletoError as erro:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": str(erro), "pendencias": erro.pendencias},
+        ) from erro
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
 
@@ -574,6 +589,33 @@ async def cadastrar_unidade(
         )
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@progresso_router.get("/{local_id}/progresso", response_model=ProgressoLocalLer)
+async def consultar_progresso_local(
+    local_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    local = await session.get(LocalObra, local_id)
+    if local is None:
+        raise HTTPException(status_code=404, detail="Local não encontrado")
+    await _exigir_acesso_ao_empreendimento(session, usuario, local.empreendimento_id)
+    try:
+        resumo = await calcular_progresso_local(session, local.id)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return {
+        "local": {"id": local.id, "nome": local.nome, "tipo": local.tipo},
+        "progresso": resumo["percentual"],
+        "total_marcos": resumo["total_marcos"],
+        "concluidos": resumo["concluidos"],
+        "em_andamento": resumo["em_andamento"],
+        "nao_iniciados": resumo["nao_iniciados"],
+        "quantidade_pavimentos": resumo["quantidade_pavimentos"],
+        "quantidade_unidades": resumo["quantidade_unidades"],
+        "progresso_por_etapa": resumo["progresso_por_etapa"],
+    }
 
 
 @router.post(

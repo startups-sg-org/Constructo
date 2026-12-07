@@ -1,60 +1,59 @@
 import type { SVGProps } from "react";
 import SummaryCard from "../CardIndicador/CardIndicador";
-import "./DashboardSummary.css";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
 export type DashboardSummaryData = {
     quantidadeDeObras: number;
     obrasEmAndamento: number;
-    usuariosCadastrados: number;
-    medicoesRealizadas: number;
+    obrasConcluidas: number;
+    usuariosCadastrados: number | null;
 };
 
 export type DashboardSummaryProps = {
     dados?: Partial<DashboardSummaryData>;
 };
 
-const dadosResumoMock: Omit<DashboardSummaryData, "usuariosCadastrados"> = {
-    quantidadeDeObras: 12,
-    obrasEmAndamento: 7,
-    medicoesRealizadas: 38
-};
-
 export default function DashboardSummary({
     dados
 }: DashboardSummaryProps) {
-    const dadosDoResumo = { ...dadosResumoMock, ...dados };
+    const quantidadeDeObras = dados?.quantidadeDeObras ?? 0;
+    const obrasEmAndamento = dados?.obrasEmAndamento ?? 0;
+    const obrasConcluidas = dados?.obrasConcluidas ?? 0;
+    const usuariosCadastrados = dados?.usuariosCadastrados;
 
     const indicadores = [
         {
             titulo: "Quantidade de obras",
-            valor: dadosDoResumo.quantidadeDeObras,
-            descricao: "Obras cadastradas",
+            valor: quantidadeDeObras,
+            descricao: quantidadeDeObras === 0 ? "Nenhuma obra cadastrada" : "Obras cadastradas",
             icone: <IconeObras />
         },
         {
             titulo: "Obras em andamento",
-            valor: dadosDoResumo.obrasEmAndamento,
-            descricao: "Obras em execução",
+            valor: obrasEmAndamento,
+            descricao: obrasEmAndamento === 0 ? "Nenhuma obra em execução" : "Obras em execução",
             icone: <IconeEmAndamento />
         },
         {
-            titulo: "Usuários cadastrados",
-            valor: dadosDoResumo.usuariosCadastrados ?? "—",
-            descricao: "Usuários com acesso",
-            icone: <IconeUsuarios />
+            titulo: "Obras concluídas",
+            valor: obrasConcluidas,
+            descricao: obrasConcluidas === 0 ? "Nenhuma obra finalizada" : "Obras finalizadas",
+            icone: <IconeConcluidas />
         },
         {
-            titulo: "Medições realizadas",
-            valor: dadosDoResumo.medicoesRealizadas,
-            descricao: "Medições registradas",
-            icone: <IconeMedicoes />
+            titulo: "Usuários cadastrados",
+            valor: usuariosCadastrados ?? "Restrito a admin",
+            descricao: usuariosCadastrados == null ? "Visível apenas para administradores" : "Usuários com acesso",
+            icone: <IconeUsuarios />
         }
     ];
 
     return (
-        <section className="dashboard-summary" aria-label="Resumo dos indicadores">
+        <section
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            aria-label="Resumo dos indicadores"
+        >
             {indicadores.map((indicador) => (
                 <SummaryCard key={indicador.titulo} {...indicador} />
             ))}
@@ -90,10 +89,10 @@ function IconeUsuarios(props: IconProps) {
     );
 }
 
-function IconeMedicoes(props: IconProps) {
+function IconeConcluidas(props: IconProps) {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
-            <path d="M4 19V9M10 19V5M16 19v-7M22 19V2M2 19h20" />
+            <path d="M20 6 9 17l-5-5" />
         </svg>
     );
 }

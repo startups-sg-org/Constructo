@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import "./CabecalhoPagina.css";
 
 export type CabecalhoPaginaProps = {
     titulo?: string;
@@ -13,14 +12,18 @@ export default function CabecalhoPagina({
     acao
 }: CabecalhoPaginaProps) {
     return (
-        <header className="cabecalho-pagina">
-            <div className="cabecalho-pagina__textos">
-                {titulo && <h1 className="cabecalho-pagina__titulo">{titulo}</h1>}
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-border-muted pb-4">
+            <div className="grid gap-1">
+                {titulo && (
+                    <h1 className="m-0 font-display text-[26px] font-semibold leading-8 tracking-[-0.015em] text-foreground-strong">
+                        {titulo}
+                    </h1>
+                )}
                 {subtitulo && (
-                    <p className="cabecalho-pagina__subtitulo">{subtitulo}</p>
+                    <p className="m-0 text-body-md text-foreground-muted">{subtitulo}</p>
                 )}
             </div>
-            {acao && <div className="cabecalho-pagina__acao">{acao}</div>}
+            {acao && <div className="flex flex-wrap items-center gap-2">{acao}</div>}
         </header>
     );
 }

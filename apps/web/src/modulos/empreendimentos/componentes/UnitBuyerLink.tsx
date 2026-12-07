@@ -1,5 +1,5 @@
 import type { UserResponse } from "@constructo/shared";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
     listarCompradoresDaUnidade,
@@ -41,14 +41,14 @@ const estilos = {
     rotulo: "font-label-sm text-label-sm text-foreground",
     entradaContainer: "relative min-w-0",
     iconeBusca: "pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-body-sm text-foreground-muted",
-    entrada: "ds-dark-field w-full bg-surface-muted! pl-9! text-foreground! placeholder:text-foreground-muted disabled:cursor-not-allowed disabled:opacity-60",
+    entrada: "w-full rounded-md border border-border-control bg-subtle py-2 pl-9 pr-3 text-[13px] text-foreground-strong shadow-none placeholder:text-foreground-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60",
     resultados: "m-0 grid max-h-48 list-none gap-1 overflow-y-auto rounded-md border border-border-muted bg-surface p-1",
     resultado: "ds-focus-ring flex min-w-0 items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-2 text-left hover:bg-surface-hover",
     selecionado: "flex min-w-0 items-center justify-between gap-2 rounded-md border border-accent/40 bg-action-primary/10 px-3 py-2",
     limpar: "ds-icon-button h-7 w-7 flex-none border-0 bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground-strong",
-    feedbackErro: "m-0 rounded-md border border-error/40 bg-[#93000a]/20 px-3 py-2 font-body-sm text-body-sm text-error",
-    feedbackAviso: "m-0 rounded-md border border-warning-700/40 bg-[rgb(210_153_34_/_15%)] px-3 py-2 font-body-sm text-body-sm text-[#e3b341]",
-    feedbackSucesso: "m-0 rounded-md border border-success-700/40 bg-[rgb(35_134_54_/_15%)] px-3 py-2 font-body-sm text-body-sm text-success-700",
+    feedbackErro: "m-0 rounded-md border border-[#efc4c0] bg-constructo-erro-fundo px-3 py-2 font-body-sm text-body-sm text-constructo-erro",
+    feedbackAviso: "m-0 rounded-md border border-[#f3d19e] bg-constructo-alerta-fundo px-3 py-2 font-body-sm text-body-sm text-constructo-alerta",
+    feedbackSucesso: "m-0 rounded-md border border-[#bfe2d4] bg-constructo-sucesso-fundo px-3 py-2 font-body-sm text-body-sm text-constructo-sucesso",
     enviar: "ds-focus-ring-offset inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-md border border-action-primary bg-action-primary px-3 font-label-sm text-label-sm text-white hover:bg-action-primary-hover disabled:cursor-not-allowed disabled:opacity-50",
 } as const;
 
@@ -80,27 +80,35 @@ export default function UnitBuyerLink({
     const [compradores, setCompradores] = useState<UserResponse[]>([]);
     const [busca, setBusca] = useState("");
     const [compradorSelecionado, setCompradorSelecionado] = useState<UserResponse | null>(null);
-    const [carregandoCompradores, setCarregandoCompradores] = useState(true);
+    const chaveConsulta = `${empreendimentoId}:${unidadeId}`;
+    const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
+    const carregandoCompradores = chaveCarregada !== chaveConsulta;
     const [erroCarregamento, setErroCarregamento] = useState("");
     const [vinculando, setVinculando] = useState(false);
     const [erroVinculo, setErroVinculo] = useState("");
     const [sucesso, setSucesso] = useState("");
+    const aoCarregarCompradoresRef = useRef(onCompradoresCarregados);
 
     useEffect(() => {
-        let montado = true;
+        aoCarregarCompradoresRef.current = onCompradoresCarregados;
+    }, [onCompradoresCarregados]);
+
+    useEffect(() => {
+        const controller = new AbortController();
 
         void Promise.all([
-            getUsers(),
-            listarCompradoresDaUnidade(empreendimentoId, unidadeId),
+            getUsers({ signal: controller.signal }),
+            listarCompradoresDaUnidade(empreendimentoId, unidadeId, { signal: controller.signal }),
         ])
             .then(([usuarios, vinculos]) => {
-                if (!montado) return;
+                if (controller.signal.aborted) return;
                 const compradoresAtivos = usuarios.filter(
                     (usuario) => usuario.ativo && usuario.papel === "COMPRADOR",
                 );
                 const usuariosPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario]));
+                setErroCarregamento("");
                 setCompradores(compradoresAtivos);
-                onCompradoresCarregados(unidadeId, vinculos.map((vinculo) => {
+                aoCarregarCompradoresRef.current(unidadeId, vinculos.map((vinculo) => {
                     const comprador = usuariosPorId.get(vinculo.usuario_id);
                     return {
                         id: vinculo.usuario_id,
@@ -110,21 +118,18 @@ export default function UnitBuyerLink({
                 }));
             })
             .catch((erro: unknown) => {
-                if (montado) {
-                    setErroCarregamento(mensagemDeErro(
-                        erro,
-                        "Não foi possível carregar os compradores vinculados.",
-                    ));
-                }
+                if (controller.signal.aborted) return;
+                setErroCarregamento(mensagemDeErro(
+                    erro,
+                    "Não foi possível carregar os compradores vinculados.",
+                ));
             })
             .finally(() => {
-                if (montado) setCarregandoCompradores(false);
+                if (!controller.signal.aborted) setChaveCarregada(chaveConsulta);
             });
 
-        return () => {
-            montado = false;
-        };
-    }, [empreendimentoId, onCompradoresCarregados, unidadeId]);
+        return () => controller.abort();
+    }, [chaveConsulta, empreendimentoId, unidadeId]);
 
     const compradoresFiltrados = useMemo(() => {
         const termo = busca.trim().toLocaleLowerCase();
