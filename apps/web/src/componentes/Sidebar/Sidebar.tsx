@@ -9,6 +9,7 @@ import SidebarItem from "./SidebarItem";
 import { obterItensNavegacaoVisiveis } from "./navigationItems";
 import { exigirAcessoAoPainel } from "../../features/auth/auth.loader";
 import { cn } from "../../utils/classes";
+import LogoConstructo from "../LogoConstructo/LogoConstructo";
 
 type IconeProps = SVGProps<SVGSVGElement>;
 
@@ -23,7 +24,6 @@ const estilos = {
     cabecalho: "sidebar__cabecalho flex w-full items-center gap-3 border-b border-border-muted px-4 py-3.5",
     cabecalhoFechado: "justify-center px-2",
     marca: "sidebar__marca flex min-w-0 items-center gap-3 overflow-hidden text-foreground-strong no-underline",
-    monograma: "grid h-9 w-9 flex-none place-items-center rounded-md border border-warning-border bg-warning-bg font-display text-[18px] font-semibold leading-none text-warning",
     nome: "sidebar__nome overflow-hidden whitespace-nowrap font-display text-[19px] font-semibold leading-6 text-foreground-strong transition-[max-width,opacity] duration-300",
     nomeVisivel: "max-w-36 opacity-100",
     nomeOculto: "max-w-0 opacity-0",
@@ -56,7 +56,10 @@ export default function Sidebar({ className = "" }: SidebarProps) {
         >
             <div className={cn(estilos.cabecalho, !aberta && estilos.cabecalhoFechado)}>
                 <NavLink className={estilos.marca} to="/admin" aria-label="Constructo — início">
-                    <span className={estilos.monograma} aria-hidden="true">C</span>
+                    <LogoConstructo
+                        className="h-8 w-8 flex-none text-[var(--color-constructo-primaria)]"
+                        topoClassName="text-[var(--color-constructo-destaque)]"
+                    />
                     <span className={cn(estilos.nome, aberta ? estilos.nomeVisivel : estilos.nomeOculto)}>Constructo</span>
                 </NavLink>
 

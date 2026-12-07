@@ -71,15 +71,11 @@ describe("TaxonomyEditor", () => {
         const user = userEvent.setup();
         renderizar();
 
-        expect(await screen.findByRole("heading", { name: "Residencial Aurora" })).toBeInTheDocument();
-        expect(screen.getByRole("tree", { name: "Taxonomia do empreendimento" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Voltar aos detalhes" })).toHaveAttribute(
-            "href",
-            "/admin/empreendimentos/7",
-        );
-        expect(screen.getByText("1 etapa principal")).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Taxonomia" })).toBeInTheDocument();
+        expect(screen.getByText("Jornada padrão da obra")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Editar etapa/ })).toBeInTheDocument();
 
-        await user.click(screen.getByRole("button", { name: "Editar Estrutura" }));
+        await user.click(screen.getByRole("button", { name: "Editar etapa" }));
         expect(screen.getByRole("form", { name: "Editar etapa" })).toBeInTheDocument();
         expect(screen.getByLabelText(/Nome/)).toHaveValue("Estrutura");
         expect(screen.queryByRole("form", { name: "Adicionar subetapa" })).not.toBeInTheDocument();
@@ -96,7 +92,7 @@ describe("TaxonomyEditor", () => {
         const user = userEvent.setup();
         renderizar();
 
-        await user.click(await screen.findByRole("button", { name: "Editar Estrutura" }));
+        await user.click(await screen.findByRole("button", { name: "Editar etapa" }));
         await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a taxonomia.");
@@ -106,7 +102,7 @@ describe("TaxonomyEditor", () => {
         const user = userEvent.setup();
         renderizar([]);
 
-        expect(await screen.findByRole("heading", { name: "Nenhuma etapa cadastrada" })).toBeInTheDocument();
+        expect(await screen.findByText("Esta taxonomia ainda não possui etapas.")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Adicionar etapa" }));
         expect(screen.getByRole("form", { name: "Adicionar etapa" })).toBeInTheDocument();
     });

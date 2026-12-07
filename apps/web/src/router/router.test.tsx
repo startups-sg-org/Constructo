@@ -115,6 +115,7 @@ function montarRota(entrada: string) {
 describe("novo sistema de rotas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     getAuthenticatedUserMock.mockResolvedValue(usuario);
     getUsersCountMock.mockResolvedValue(8);
     getUsersMock.mockResolvedValue([]);
@@ -142,7 +143,7 @@ describe("novo sistema de rotas", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: /gestão de obras simples e transparente/i,
+        name: /sua obra merece mais controle\. seu cliente merece mais transparência\./i,
       }),
     ).toBeInTheDocument();
   });
@@ -151,13 +152,54 @@ describe("novo sistema de rotas", () => {
     getAuthenticatedUserMock.mockRejectedValue(new Error("sem sessão"));
     const loginRouter = montarRota("/login");
     expect(
-      await screen.findByRole("heading", { name: "Entre na sua conta" }),
+      await screen.findByRole("heading", { name: "Fazer Login" }),
     ).toBeInTheDocument();
 
     loginRouter.dispose();
     montarRota("/cadastro");
     expect(
       await screen.findByRole("heading", { name: "Crie sua conta" }),
+    ).toBeInTheDocument();
+  });
+
+  it("alterna entre modo claro e escuro e navega pelos vídeos de destaque no login", async () => {
+    const user = userEvent.setup();
+    getAuthenticatedUserMock.mockRejectedValue(new Error("sem sessão"));
+    montarRota("/login");
+
+    expect(
+      await screen.findByRole("heading", { name: "Fazer Login" }),
+    ).toBeInTheDocument();
+
+    const wrapperTema = document.querySelector(".tema-publico");
+    expect(wrapperTema).toHaveAttribute("data-public-theme", "light");
+
+    const botaoModoEscuro = screen.getByRole("button", {
+      name: /Ativar modo escuro/i,
+    });
+    await user.click(botaoModoEscuro);
+    expect(wrapperTema).toHaveAttribute("data-public-theme", "dark");
+    expect(window.localStorage.getItem("constructo-public-theme")).toBe("dark");
+
+    await user.click(screen.getByRole("button", { name: /Ativar modo claro/i }));
+    expect(wrapperTema).toHaveAttribute("data-public-theme", "light");
+
+    expect(
+      screen.getByRole("heading", {
+        name: /Acompanhamento completo dos seus empreendimentos/i,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("tab", {
+        name: /Ver destaque 2: Controle preciso das entregas em campo/i,
+      }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: /Controle preciso das entregas em campo/i,
+      }),
     ).toBeInTheDocument();
   });
 
@@ -194,7 +236,7 @@ describe("novo sistema de rotas", () => {
     const router = montarRota("/admin/usuarios?pagina=2");
 
     expect(
-      await screen.findByRole("heading", { name: "Entre na sua conta" }),
+      await screen.findByRole("heading", { name: "Fazer Login" }),
     ).toBeInTheDocument();
     expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
       "/login?redirectTo=%2Fadmin%2Fusuarios%3Fpagina%3D2",
@@ -261,7 +303,7 @@ describe("novo sistema de rotas", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(
-      await screen.findByRole("heading", { name: "Entre na sua conta" }),
+      await screen.findByRole("heading", { name: "Fazer Login" }),
     ).toBeInTheDocument();
     expect(createUserMock).toHaveBeenCalledWith(
       expect.objectContaining({ email: "maria@constructo.dev" }),
@@ -460,7 +502,7 @@ describe("novo sistema de rotas", () => {
     await user.click(await screen.findByRole("link", { name: "Abrir" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Residencial Aurora" }),
+      await screen.findByRole("heading", { level: 1, name: "Residencial Aurora" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Duas torres")).toBeInTheDocument();
     expect(screen.getAllByText("Avenida Central, 100")).toHaveLength(2);
@@ -536,8 +578,8 @@ describe("novo sistema de rotas", () => {
     expect(screen.getByText("Torres").previousElementSibling).toHaveTextContent("1");
     expect(screen.getByText("Pavimentos").previousElementSibling).toHaveTextContent("1");
     expect(screen.getByText("Unidades").previousElementSibling).toHaveTextContent("1");
-    expect(screen.getByRole("heading", { name: "Avanço físico global" })).toBeInTheDocument();
-    expect(screen.getByText("Indisponível")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Avanço físico-financeiro global" })).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível carregar o avanço físico-financeiro.")).toBeInTheDocument();
     expect(await screen.findByText("Fundações")).toBeInTheDocument();
     expect(screen.getByText("1 marco configurado")).toBeInTheDocument();
     expect(await screen.findByText("Protocolo Conferência das estacas criado")).toBeInTheDocument();
@@ -985,7 +1027,7 @@ describe("novo sistema de rotas", () => {
 
   it("valida o nome e exibe erros retornados pela API", async () => {
     const user = userEvent.setup();
-    montarRota("/admin/obras");
+    montarRota("/admin/empreendimentos/novo");
 
     await user.click(
       await screen.findByRole("button", { name: "Cadastrar empreendimento" }),

@@ -9,6 +9,7 @@ import {
 import { exigirAcessoAoPainel } from "../../features/auth/auth.loader";
 import SidebarItem from "./SidebarItem";
 import { obterItensNavegacaoVisiveis } from "./navigationItems";
+import LogoConstructo from "../LogoConstructo/LogoConstructo";
 
 type MobileDrawerProps = {
     isOpen: boolean;
@@ -72,12 +73,10 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                         aria-label="Constructo — início"
                         onClick={onClose}
                     >
-                        <span
-                            className="grid h-9 w-9 flex-none place-items-center rounded-md border border-warning-border bg-warning-bg font-display text-[18px] font-semibold leading-none text-warning"
-                            aria-hidden="true"
-                        >
-                            C
-                        </span>
+                        <LogoConstructo
+                            className="h-8 w-8 flex-none text-[var(--color-constructo-primaria)]"
+                            topoClassName="text-[var(--color-constructo-destaque)]"
+                        />
                         <span className="truncate font-display text-[18px] font-semibold leading-6 text-foreground-strong">
                             Constructo
                         </span>

@@ -4,6 +4,7 @@ _MODULOS_COM_MODELOS = (
     "backend.modulos.contracts.models",
     "backend.modulos.dominio.modelos",
     "backend.modulos.evidencias.modulos",
+    "backend.modulos.financeiro.models",
     "backend.modulos.usuarios.modelos",
 )
 

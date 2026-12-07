@@ -21,6 +21,7 @@ const abas: readonly AbaEmpreendimento[] = [
     { rotulo: "Estrutura", destino: "estrutura", icone: "bi-diagram-3" },
     { rotulo: "Taxonomia", destino: "taxonomia", icone: "bi-tags" },
     { rotulo: "Contratos", destino: "contratos", icone: "bi-file-earmark-text" },
+    { rotulo: "Financeiro", destino: "financeiro", icone: "bi-cash-coin" },
     { rotulo: "Medições", destino: "medicoes", icone: "bi-bar-chart" },
     { rotulo: "Documentos", destino: "documentos", icone: "bi-folder" },
 ];
