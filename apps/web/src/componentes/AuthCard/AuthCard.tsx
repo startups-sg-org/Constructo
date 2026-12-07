@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import "./AuthCard.css";
+import { cn } from "../../utils/classes";
 
 type AuthCardProps = {
     titulo: ReactNode;
@@ -22,18 +22,38 @@ export default function AuthCard({
 
     return (
         <section
-            className={`auth-card${compacto ? " auth-card--compacto" : ""}`}
+            className={cn(
+                "mx-auto grid w-full gap-6 rounded-2xl border border-border-card bg-card p-6 shadow-md sm:p-8",
+                compacto ? "max-w-md" : "max-w-2xl",
+            )}
             aria-labelledby={tituloId}
         >
-            <header className="auth-card__cabecalho">
-                {chamada && <p className="auth-card__chamada">{chamada}</p>}
-                <h1 id={tituloId}>{titulo}</h1>
-                {descricao && <p className="auth-card__descricao">{descricao}</p>}
+            <header className="grid gap-1.5 border-b border-border-muted pb-4">
+                {chamada && (
+                    <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">
+                        {chamada}
+                    </p>
+                )}
+                <h1
+                    id={tituloId}
+                    className="m-0 font-display text-[26px] font-bold leading-8 text-foreground-strong"
+                >
+                    {titulo}
+                </h1>
+                {descricao && (
+                    <p className="m-0 text-[14px] leading-5 text-foreground-muted">
+                        {descricao}
+                    </p>
+                )}
             </header>
 
-            <div className="auth-card__conteudo">{children}</div>
+            <div className="min-w-0">{children}</div>
 
-            {acoes && <footer className="auth-card__acoes">{acoes}</footer>}
+            {acoes && (
+                <footer className="border-t border-border-muted pt-4 text-center text-[14px] text-foreground-muted [&_a]:font-semibold [&_a]:text-brand [&_a]:no-underline hover:[&_a]:underline">
+                    {acoes}
+                </footer>
+            )}
         </section>
     );
 }

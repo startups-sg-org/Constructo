@@ -8,55 +8,57 @@ import {
 
 export default function BenefitsSection() {
     return (
-        <section className="beneficios" id="beneficios" aria-labelledby="titulo-beneficios">
-            <div className="beneficios__introducao">
-                <p className="beneficios__chamada">Benefícios para sua gestão</p>
-                <h2 id="titulo-beneficios">Mais clareza em cada etapa da obra.</h2>
-                <p className="beneficios__descricao">
-                    O Constructo conecta informações, processos e responsáveis para sua equipe
-                    trabalhar de forma mais organizada e tomar decisões com confiança.
-                </p>
+        <section className="scroll-mt-20 bg-[#eff5f2] px-6 py-20" id="beneficios" aria-labelledby="titulo-beneficios">
+            <div className="mx-auto grid max-w-[1180px] items-start gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+                <div className="grid gap-4">
+                    <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.1em] text-brand">Benefícios para sua gestão</p>
+                    <h2 className="m-0 font-display text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-tight tracking-[-0.025em] text-foreground-strong" id="titulo-beneficios">Mais clareza em cada etapa da obra.</h2>
+                    <p className="m-0 text-[16px] leading-7 text-foreground-muted">
+                        O Constructo conecta informações, processos e responsáveis para sua equipe
+                        trabalhar de forma mais organizada e tomar decisões com confiança.
+                    </p>
 
-                <aside className="beneficios__destaque" aria-label="Resultado da gestão integrada">
-                    <span><IconeConexao /></span>
-                    <div>
-                        <strong>Todos na mesma direção</strong>
-                        <p>Do escritório ao canteiro, a equipe acompanha uma única fonte de informação.</p>
-                    </div>
-                </aside>
-            </div>
+                    <aside className="mt-2 flex items-start gap-3.5 rounded-2xl border border-brand/20 bg-card p-5 shadow-xs" aria-label="Resultado da gestão integrada">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-selected text-brand [&>svg]:h-5 [&>svg]:w-5 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-[1.8]"><IconeConexao /></span>
+                        <div className="grid gap-1">
+                            <strong className="text-[15px] font-semibold text-foreground-strong">Todos na mesma direção</strong>
+                            <p className="m-0 text-body-md leading-5 text-foreground-muted">Do escritório ao canteiro, a equipe acompanha uma única fonte de informação.</p>
+                        </div>
+                    </aside>
+                </div>
 
-            <div className="beneficios__lista">
-                <Beneficio
-                    icone={<IconeCentralizacao />}
-                    titulo="Informações centralizadas"
-                    descricao="Dados da obra reunidos em um só ambiente, sempre fáceis de encontrar e consultar."
-                />
-                <Beneficio
-                    icone={<IconeProgresso />}
-                    titulo="Progresso mais visível"
-                    descricao="Acompanhe a evolução das etapas e identifique rapidamente pontos que exigem atenção."
-                />
-                <Beneficio
-                    icone={<IconeMedicao />}
-                    titulo="Medições simplificadas"
-                    descricao="Organize registros e acompanhe medições com mais agilidade, clareza e segurança."
-                />
-                <Beneficio
-                    icone={<IconeDocumento />}
-                    titulo="Contratos organizados"
-                    descricao="Mantenha documentos, valores e informações contratuais acessíveis para toda a gestão."
-                />
-                <Beneficio
-                    icone={<IconeTransparencia />}
-                    titulo="Mais transparência"
-                    descricao="Compartilhe informações consistentes e dê mais previsibilidade a cada decisão da obra."
-                />
-                <Beneficio
-                    icone={<IconeResponsaveis />}
-                    titulo="Responsáveis alinhados"
-                    descricao="Facilite o acompanhamento entre equipes e deixe claro quem cuida de cada etapa."
-                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Beneficio
+                        icone={<IconeCentralizacao />}
+                        titulo="Informações centralizadas"
+                        descricao="Dados da obra reunidos em um só ambiente, sempre fáceis de encontrar e consultar."
+                    />
+                    <Beneficio
+                        icone={<IconeProgresso />}
+                        titulo="Progresso mais visível"
+                        descricao="Acompanhe a evolução das etapas e identifique rapidamente pontos que exigem atenção."
+                    />
+                    <Beneficio
+                        icone={<IconeMedicao />}
+                        titulo="Medições simplificadas"
+                        descricao="Organize registros e acompanhe medições com mais agilidade, clareza e segurança."
+                    />
+                    <Beneficio
+                        icone={<IconeDocumento />}
+                        titulo="Contratos organizados"
+                        descricao="Mantenha documentos, valores e informações contratuais acessíveis para toda a gestão."
+                    />
+                    <Beneficio
+                        icone={<IconeTransparencia />}
+                        titulo="Mais transparência"
+                        descricao="Compartilhe informações consistentes e dê mais previsibilidade a cada decisão da obra."
+                    />
+                    <Beneficio
+                        icone={<IconeResponsaveis />}
+                        titulo="Responsáveis alinhados"
+                        descricao="Facilite o acompanhamento entre equipes e deixe claro quem cuida de cada etapa."
+                    />
+                </div>
             </div>
         </section>
     );
@@ -68,11 +70,11 @@ function Beneficio({ icone, titulo, descricao }: {
     descricao: string;
 }) {
     return (
-        <article className="beneficio">
-            <div className="beneficio__icone" aria-hidden="true">{icone}</div>
-            <div>
-                <h3>{titulo}</h3>
-                <p>{descricao}</p>
+        <article className="flex items-start gap-3 rounded-xl border border-border-card bg-card p-5">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-selected text-brand [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:stroke-[1.8]" aria-hidden="true">{icone}</div>
+            <div className="grid gap-1">
+                <h3 className="m-0 font-display text-[15px] font-semibold text-foreground-strong">{titulo}</h3>
+                <p className="m-0 text-[13px] leading-5 text-foreground-muted">{descricao}</p>
             </div>
         </article>
     );

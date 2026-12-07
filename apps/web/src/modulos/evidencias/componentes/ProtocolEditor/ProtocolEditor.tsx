@@ -46,7 +46,7 @@ function ProtocolWorkspace({ dadosCarregados }: ProtocolWorkspaceProps) {
                     <label className="relative block">
                         <span className="sr-only">Buscar protocolo</span>
                         <i className="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-foreground-muted" aria-hidden="true" />
-                        <input className="ds-dark-field min-h-10! pl-9! text-[13px]!" type="search" value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar protocolo..." />
+                        <input className="min-h-10 w-full rounded-md border border-border-control bg-subtle py-2 pl-9 pr-3 text-[13px] text-foreground-strong shadow-none placeholder:text-foreground-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" type="search" value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar protocolo..." />
                     </label>
                     {protocolos.length === 0 ? (
                         <div className="rounded-md border border-dashed border-border-control px-3 py-6 text-center">

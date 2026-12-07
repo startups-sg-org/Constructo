@@ -6,7 +6,7 @@ import type { LoginActionData } from "../../features/auth/auth.action";
 import AuthCard from "../../componentes/AuthCard/AuthCard";
 import BotaoAutenticacao from "../../componentes/BotaoAutenticacao/BotaoAutenticacao";
 import CampoSenha from "../../componentes/CampoSenha/CampoSenha";
-import "./Login.css";
+import { FeedbackBanner, Input } from "../../componentes/ui";
 
 export default function Login() {
     const actionData = useActionData<LoginActionData>();
@@ -40,7 +40,7 @@ export default function Login() {
         >
             <Form
                 method="post"
-                className="login-form grid gap-[18px]"
+                className="grid gap-5"
                 noValidate
                 aria-busy={enviando}
                 onSubmit={handleSubmit((data) => {
@@ -50,31 +50,17 @@ export default function Login() {
                     submit(formulario, { method: "post" });
                 })}
             >
-                <div className="login-form__campos">
-                    <div className="campo">
-                        <label htmlFor="email">E-mail</label>
-                        <input
-                            id="email"
-                            type="email"
-                            placeholder="seuemail@exemplo.com"
-                            autoComplete="email"
-                            {...register("email")}
-                            disabled={enviando}
-                            aria-invalid={Boolean(errors.email)}
-                            aria-describedby={
-                                errors.email ? "email-erro" : undefined
-                            }
-                        />
-                        {errors.email && (
-                            <span
-                                id="email-erro"
-                                className="campo__erro"
-                                role="alert"
-                            >
-                                {errors.email.message}
-                            </span>
-                        )}
-                    </div>
+                <div className="grid gap-4">
+                    <Input
+                        id="email"
+                        label="E-mail"
+                        type="email"
+                        placeholder="seuemail@exemplo.com"
+                        autoComplete="email"
+                        disabled={enviando}
+                        error={errors.email?.message}
+                        {...register("email")}
+                    />
 
                     <CampoSenha
                         label="Senha"
@@ -87,15 +73,7 @@ export default function Login() {
                 </div>
 
                 {actionData?.erro && (
-                    <p className="mensagem-erro login-form__erro" role="alert">
-                        <span
-                            className="login-form__erro-icone"
-                            aria-hidden="true"
-                        >
-                            !
-                        </span>
-                        <span>{actionData.erro}</span>
-                    </p>
+                    <FeedbackBanner variant="error" message={actionData.erro} />
                 )}
 
                 <BotaoAutenticacao

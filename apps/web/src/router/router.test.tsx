@@ -165,14 +165,28 @@ describe("novo sistema de rotas", () => {
     ["/admin", "Painel Administrativo"],
     ["/admin/usuarios", "Usuários"],
     ["/admin/obras", "Empreendimentos"],
-    ["/admin/contratos", "Contratos"],
-    ["/admin/perfil", "Perfil"],
   ])("renderiza a rota protegida %s", async (entrada, titulo) => {
     montarRota(entrada);
 
     expect(
       await screen.findByRole("heading", { name: titulo }),
     ).toBeInTheDocument();
+  });
+
+  it("redireciona rotas legadas vazias (/admin/contratos e /admin/perfil)", async () => {
+    const routerContratos = montarRota("/admin/contratos");
+    expect(
+      await screen.findByRole("heading", { name: "Empreendimentos" }),
+    ).toBeInTheDocument();
+    expect(routerContratos.state.location.pathname).toBe("/admin/obras");
+    routerContratos.dispose();
+
+    const routerPerfil = montarRota("/admin/perfil");
+    expect(
+      await screen.findByRole("heading", { name: "Painel Administrativo" }),
+    ).toBeInTheDocument();
+    expect(routerPerfil.state.location.pathname).toBe("/admin");
+    routerPerfil.dispose();
   });
 
   it("bloqueia rota administrativa e preserva o destino no login", async () => {
@@ -952,9 +966,11 @@ describe("novo sistema de rotas", () => {
 
   it("apresenta loading enquanto carrega os empreendimentos", async () => {
     let concluirCarregamento!: (valor: typeof empreendimento[]) => void;
-    listarEmpreendimentosMock.mockImplementation(
-      () => new Promise((resolve) => { concluirCarregamento = resolve; }),
-    );
+    listarEmpreendimentosMock
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { concluirCarregamento = resolve; }),
+      );
     const user = userEvent.setup();
     montarRota("/admin");
 

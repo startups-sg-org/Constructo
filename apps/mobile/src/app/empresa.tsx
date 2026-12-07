@@ -54,6 +54,7 @@ import { SincronizadorOffline } from '../features/empresa/sincronizador-offline'
 import { InspetorEvidenciaSheet } from '../features/empresa/inspetor-evidencia-sheet';
 import { fotoDemo } from '../features/cliente/foto-demo';
 import { ImageLightbox } from '../features/cliente/image-lightbox';
+import { ContratosSheet } from '../features/empresa/contratos-sheet';
 
 type AbaEmpresa = 'canteiro' | 'cronograma' | 'estrutura' | 'contratos';
 type FiltroStatusEvidencia = 'TODAS' | StatusValidacaoEvidencia;
@@ -120,6 +121,7 @@ export default function EmpresaScreen() {
 
   // Modais de Gestão Operacional (Obra, Etapa/Marco, Local, Contrato, Protocolo)
   const [sheetObrasAberto, setSheetObrasAberto] = useState<boolean>(false);
+  const [sheetContratosAberto, setSheetContratosAberto] = useState<boolean>(false);
   const [modoCriarObra, setModoCriarObra] = useState<boolean>(false);
   const [novaObraNome, setNovaObraNome] = useState<string>('');
   const [novaObraDescricao, setNovaObraDescricao] = useState<string>(
@@ -1208,6 +1210,9 @@ export default function EmpresaScreen() {
               />
             </View>
 
+            <Button label="Contratos e medições" variant="secondary" iconName="contract"
+              accessibilityLabel="Abrir contratos e medições" onPress={() => setSheetContratosAberto(true)} />
+
             {contratos.map((ctr, ctrIndex) => {
               const percMedido = Math.round(ctr.percentual_medido || 0);
               const valorMedidoCalculado = Math.round(
@@ -1424,7 +1429,7 @@ export default function EmpresaScreen() {
 
       {/* Inspetor de Evidência & Validação (#226, #227, #228) */}
       <InspetorEvidenciaSheet
-        visible={evidenciaInspecionada !== null}
+        visible={evidenciaInspecionada !== null && !lightboxUrl}
         evidencia={evidenciaInspecionada}
         indiceAtual={Math.max(0, indiceEvidenciaInspecionada)}
         totalEvidencias={evidenciasFiltradas.length}
@@ -1454,6 +1459,13 @@ export default function EmpresaScreen() {
         visible={Boolean(lightboxUrl)}
         imageUrl={lightboxUrl}
         onClose={() => setLightboxUrl(null)}
+      />
+
+      {/* Bottom Sheet: Contratos e Boletins de Medição */}
+      <ContratosSheet
+        visible={sheetContratosAberto}
+        empreendimentoId={obraSelecionada?.id ?? null}
+        onClose={() => setSheetContratosAberto(false)}
       />
 
       {/* Bottom Sheet: Trocar ou Criar Novo Empreendimento */}

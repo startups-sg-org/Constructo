@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Form, Link, useActionData, useNavigation, useSubmit } from "react-router-dom";
@@ -6,8 +6,8 @@ import { userSchema, type userFormData } from "@constructo/shared";
 import AuthCard from "../../../componentes/AuthCard/AuthCard";
 import BotaoAutenticacao from "../../../componentes/BotaoAutenticacao/BotaoAutenticacao";
 import CampoSenha from "../../../componentes/CampoSenha/CampoSenha";
+import { FeedbackBanner, Input, Select } from "../../../componentes/ui";
 import type { CadastroActionData } from "../../../features/usuarios/cadastro.action";
-import "./Formulario.css";
 
 export default function Formulario() {
     const actionData = useActionData<CadastroActionData>();
@@ -55,7 +55,7 @@ export default function Formulario() {
         >
             <Form
                 method="post"
-                className="usuario-form cadastro-form"
+                className="grid gap-6"
                 noValidate
                 aria-busy={enviando}
                 onSubmit={handleSubmit((data) => {
@@ -68,120 +68,150 @@ export default function Formulario() {
                     submit(formulario, { method: "post" });
                 })}
             >
-                <section className="cadastro-form__secao" aria-labelledby="dados-pessoais-titulo">
-                    <header className="cadastro-form__secao-cabecalho">
-                        <span aria-hidden="true">1</span>
-                        <div>
-                            <h2 id="dados-pessoais-titulo">Dados pessoais</h2>
-                            <p>Informações para identificar e contatar você.</p>
-                        </div>
-                    </header>
+                <SecaoCadastro
+                    numero="1"
+                    tituloId="dados-pessoais-titulo"
+                    titulo="Dados pessoais"
+                    descricao="Informações para identificar e contatar você."
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Select
+                            id="papel"
+                            label="Tipo de acesso"
+                            hint="Opção provisória para demonstração do MVP."
+                            wrapperClassName="sm:col-span-2"
+                            disabled={enviando}
+                            {...register("papel")}
+                        >
+                            <option value="COMPRADOR">Cliente</option>
+                            <option value="GESTOR">Gestor</option>
+                        </Select>
 
-                    <div className="cadastro-form__grade">
-                        <div className="campo cadastro-form__campo--largo">
-                            <label htmlFor="papel">Tipo de acesso</label>
-                            <select id="papel" {...register("papel")} disabled={enviando}>
-                                <option value="COMPRADOR">Cliente</option>
-                                <option value="GESTOR">Gestor</option>
-                            </select>
-                            <small>Opção provisória para demonstração do MVP.</small>
-                        </div>
+                        <Input
+                            id="nome"
+                            label="Nome"
+                            type="text"
+                            placeholder="Seu nome"
+                            autoComplete="given-name"
+                            disabled={enviando}
+                            error={errors.nome?.message}
+                            {...register("nome")}
+                        />
+
+                        <Input
+                            id="sobrenome"
+                            label="Sobrenome"
+                            type="text"
+                            placeholder="Seu sobrenome"
+                            autoComplete="family-name"
+                            disabled={enviando}
+                            error={errors.sobrenome?.message}
+                            {...register("sobrenome")}
+                        />
+
+                        <Input
+                            id="email"
+                            label="E-mail"
+                            type="email"
+                            placeholder="seuemail@exemplo.com"
+                            autoComplete="email"
+                            wrapperClassName="sm:col-span-2"
+                            disabled={enviando}
+                            error={errors.email?.message}
+                            {...register("email")}
+                        />
+
+                        <Input
+                            id="cpf"
+                            label="CPF"
+                            type="text"
+                            placeholder="000.000.000-00"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            disabled={enviando}
+                            error={errors.cpf?.message}
+                            {...register("cpf")}
+                        />
+
+                        <Input
+                            id="telefone"
+                            label="Telefone"
+                            type="tel"
+                            placeholder="(00) 00000-0000"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            disabled={enviando}
+                            error={errors.telefone?.message}
+                            {...register("telefone")}
+                        />
                     </div>
+                </SecaoCadastro>
 
-                    <div className="cadastro-form__grade">
-                        <div className="campo">
-                            <label htmlFor="nome">Nome</label>
-                            <input id="nome" type="text" placeholder="Seu nome" autoComplete="given-name" {...register("nome")} disabled={enviando} aria-invalid={Boolean(errors.nome)} aria-describedby={errors.nome ? "nome-erro" : undefined} />
-                            {errors.nome && <span id="nome-erro" className="campo__erro" role="alert">{errors.nome.message}</span>}
-                        </div>
+                <SecaoCadastro
+                    numero="2"
+                    tituloId="obra-titulo"
+                    titulo="Sua obra"
+                    descricao="Vincule sua conta ao empreendimento."
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Input
+                            id="empreendimento"
+                            label="Empreendimento"
+                            type="text"
+                            placeholder="Nome do empreendimento"
+                            disabled={enviando}
+                            error={errors.empreendimento?.message}
+                            {...register("empreendimento")}
+                        />
 
-                        <div className="campo">
-                            <label htmlFor="sobrenome">Sobrenome</label>
-                            <input id="sobrenome" type="text" placeholder="Seu sobrenome" autoComplete="family-name" {...register("sobrenome")} disabled={enviando} aria-invalid={Boolean(errors.sobrenome)} aria-describedby={errors.sobrenome ? "sobrenome-erro" : undefined} />
-                            {errors.sobrenome && <span id="sobrenome-erro" className="campo__erro" role="alert">{errors.sobrenome.message}</span>}
-                        </div>
-
-                        <div className="campo cadastro-form__campo--largo">
-                            <label htmlFor="email">E-mail</label>
-                            <input id="email" type="email" placeholder="seuemail@exemplo.com" autoComplete="email" {...register("email")} disabled={enviando} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "email-erro" : undefined} />
-                            {errors.email && <span id="email-erro" className="campo__erro" role="alert">{errors.email.message}</span>}
-                        </div>
-
-                        <div className="campo">
-                            <label htmlFor="cpf">CPF</label>
-                            <input id="cpf" type="text" placeholder="000.000.000-00" inputMode="numeric" autoComplete="off" {...register("cpf")} disabled={enviando} aria-invalid={Boolean(errors.cpf)} aria-describedby={errors.cpf ? "cpf-erro" : undefined} />
-                            {errors.cpf && <span id="cpf-erro" className="campo__erro" role="alert">{errors.cpf.message}</span>}
-                        </div>
-
-                        <div className="campo">
-                            <label htmlFor="telefone">Telefone</label>
-                            <input id="telefone" type="tel" placeholder="(00) 00000-0000" inputMode="tel" autoComplete="tel" {...register("telefone")} disabled={enviando} aria-invalid={Boolean(errors.telefone)} aria-describedby={errors.telefone ? "telefone-erro" : undefined} />
-                            {errors.telefone && <span id="telefone-erro" className="campo__erro" role="alert">{errors.telefone.message}</span>}
-                        </div>
+                        <Input
+                            id="unidade"
+                            label="Unidade"
+                            type="text"
+                            placeholder="Ex.: Bloco A, apto. 101"
+                            disabled={enviando}
+                            error={errors.unidade?.message}
+                            {...register("unidade")}
+                        />
                     </div>
-                </section>
+                </SecaoCadastro>
 
-                <section className="cadastro-form__secao" aria-labelledby="obra-titulo">
-                    <header className="cadastro-form__secao-cabecalho">
-                        <span aria-hidden="true">2</span>
-                        <div>
-                            <h2 id="obra-titulo">Sua obra</h2>
-                            <p>Vincule sua conta ao empreendimento.</p>
-                        </div>
-                    </header>
+                <SecaoCadastro
+                    numero="3"
+                    tituloId="preferencias-titulo"
+                    titulo="Preferências"
+                    descricao="Escolha como quer receber as novidades da obra."
+                >
+                    <div className="grid items-end gap-4 sm:grid-cols-2">
+                        <Select
+                            id="canal_preferido"
+                            label="Canal preferido"
+                            disabled={enviando}
+                            {...register("canal_preferido")}
+                        >
+                            <option value="email">E-mail</option>
+                            <option value="whatsapp">WhatsApp</option>
+                        </Select>
 
-                    <div className="cadastro-form__grade">
-                        <div className="campo">
-                            <label htmlFor="empreendimento">Empreendimento</label>
-                            <input id="empreendimento" type="text" placeholder="Nome do empreendimento" {...register("empreendimento")} disabled={enviando} aria-invalid={Boolean(errors.empreendimento)} aria-describedby={errors.empreendimento ? "empreendimento-erro" : undefined} />
-                            {errors.empreendimento && <span id="empreendimento-erro" className="campo__erro" role="alert">{errors.empreendimento.message}</span>}
-                        </div>
-
-                        <div className="campo">
-                            <label htmlFor="unidade">Unidade</label>
-                            <input id="unidade" type="text" placeholder="Ex.: Bloco A, apto. 101" {...register("unidade")} disabled={enviando} aria-invalid={Boolean(errors.unidade)} aria-describedby={errors.unidade ? "unidade-erro" : undefined} />
-                            {errors.unidade && <span id="unidade-erro" className="campo__erro" role="alert">{errors.unidade.message}</span>}
-                        </div>
+                        <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border border-border-muted bg-subtle px-3 py-2 text-[13px] font-medium text-foreground">
+                            <input
+                                className="h-4 w-4 min-h-0 w-auto rounded border-border-control accent-brand"
+                                type="checkbox"
+                                {...register("receber_atualizacoes")}
+                                disabled={enviando}
+                            />
+                            <span>Quero receber atualizações da construção</span>
+                        </label>
                     </div>
-                </section>
+                </SecaoCadastro>
 
-                <section className="cadastro-form__secao" aria-labelledby="preferencias-titulo">
-                    <header className="cadastro-form__secao-cabecalho">
-                        <span aria-hidden="true">3</span>
-                        <div>
-                            <h2 id="preferencias-titulo">Preferências</h2>
-                            <p>Escolha como quer receber as novidades da obra.</p>
-                        </div>
-                    </header>
-
-                    <div className="cadastro-form__grade cadastro-form__grade--preferencias">
-                        <div className="campo">
-                            <label htmlFor="canal_preferido">Canal preferido</label>
-                            <select id="canal_preferido" {...register("canal_preferido")} disabled={enviando}>
-                                <option value="email">E-mail</option>
-                                <option value="whatsapp">WhatsApp</option>
-                            </select>
-                        </div>
-
-                        <div className="campo-checkbox cadastro-form__atualizacoes">
-                            <label>
-                                <input type="checkbox" {...register("receber_atualizacoes")} disabled={enviando} />
-                                <span>Quero receber atualizações da construção</span>
-                            </label>
-                        </div>
-                    </div>
-                </section>
-
-                <section className="cadastro-form__secao" aria-labelledby="seguranca-titulo">
-                    <header className="cadastro-form__secao-cabecalho">
-                        <span aria-hidden="true">4</span>
-                        <div>
-                            <h2 id="seguranca-titulo">Segurança</h2>
-                            <p>Use entre 8 e 16 caracteres para proteger sua conta.</p>
-                        </div>
-                    </header>
-
-                    <div className="cadastro-form__grade">
+                <SecaoCadastro
+                    numero="4"
+                    tituloId="seguranca-titulo"
+                    titulo="Segurança"
+                    descricao="Use entre 8 e 16 caracteres para proteger sua conta."
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
                         <CampoSenha
                             label="Senha"
                             placeholder="Crie uma senha segura"
@@ -200,13 +230,10 @@ export default function Formulario() {
                             mensagemErro={errors.confirmarSenha?.message}
                         />
                     </div>
-                </section>
+                </SecaoCadastro>
 
                 {actionData?.erro && (
-                    <p className="mensagem-erro cadastro-form__erro" role="alert">
-                        <span className="cadastro-form__erro-icone" aria-hidden="true">!</span>
-                        <span>{actionData.erro}</span>
-                    </p>
+                    <FeedbackBanner variant="error" message={actionData.erro} />
                 )}
 
                 <BotaoAutenticacao
@@ -218,5 +245,41 @@ export default function Formulario() {
                 </BotaoAutenticacao>
             </Form>
         </AuthCard>
+    );
+}
+
+function SecaoCadastro({
+    numero,
+    tituloId,
+    titulo,
+    descricao,
+    children,
+}: {
+    numero: string;
+    tituloId: string;
+    titulo: string;
+    descricao: string;
+    children: ReactNode;
+}) {
+    return (
+        <section className="grid gap-4 border-b border-border-muted pb-5 last-of-type:border-b-0 last-of-type:pb-0" aria-labelledby={tituloId}>
+            <header className="flex items-start gap-3">
+                <span
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface-selected text-[12px] font-bold text-brand"
+                    aria-hidden="true"
+                >
+                    {numero}
+                </span>
+                <div className="grid gap-0.5">
+                    <h2 id={tituloId} className="m-0 font-display text-[16px] font-semibold text-foreground-strong">
+                        {titulo}
+                    </h2>
+                    <p className="m-0 text-[13px] text-foreground-muted">
+                        {descricao}
+                    </p>
+                </div>
+            </header>
+            {children}
+        </section>
     );
 }

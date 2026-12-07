@@ -11,7 +11,7 @@ type ProtocolFormProps = {
 };
 
 const campo = "grid gap-1.5 text-[12px] font-medium text-foreground";
-const controle = "ds-dark-field bg-surface-muted! text-[13px]!";
+const controle = "min-h-9 w-full rounded-md border border-border-control bg-subtle px-3 py-1.5 text-[13px] text-foreground-strong shadow-none focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 /** Formulário controlado para os dados gerais do protocolo. */
 export function ProtocolForm({ baseProtocolos, dados, protocoloId, onChange }: ProtocolFormProps) {
@@ -30,7 +30,7 @@ export function ProtocolForm({ baseProtocolos, dados, protocoloId, onChange }: P
             </label>
             <label className={campo}>
                 Descrição
-                <textarea className={`${controle} min-h-24! resize-y`} name="descricao" value={dados.descricao ?? ""} onChange={(event) => atualizar("descricao", event.target.value || null)} rows={3} />
+                <textarea className={`${controle} min-h-24 resize-y`} name="descricao" value={dados.descricao ?? ""} onChange={(event) => atualizar("descricao", event.target.value || null)} rows={3} />
             </label>
             <label className={campo}>
                 Quantidade mínima de evidências

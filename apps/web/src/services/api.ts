@@ -50,6 +50,12 @@ function extrairMensagem(data: unknown, fallback: string): string {
         const { detail, message } = data as DadosErro;
 
         if (typeof detail === "string" && detail.trim()) return detail;
+        if (detail && typeof detail === "object") {
+            const mensagemDetalhe = (detail as { message?: unknown }).message;
+            if (typeof mensagemDetalhe === "string" && mensagemDetalhe.trim()) {
+                return mensagemDetalhe;
+            }
+        }
         if (typeof message === "string" && message.trim()) return message;
     }
 
