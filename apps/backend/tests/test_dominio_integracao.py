@@ -3,9 +3,9 @@
 Concorrência e execução Alembic em PostgreSQL precisam de verificação própria.
 """
 
-from decimal import Decimal
 import asyncio
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
