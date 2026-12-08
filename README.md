@@ -115,6 +115,14 @@ A visualização tridimensional está fora do escopo acadêmico atual. Os feeds 
 
 O repositório é um monorepo pnpm:
 
+<div align="center">
+  <a href="https://gitdiagram.com/startups-sg-org/constructo?utm_source=readme&utm_medium=picture">
+    <img src="https://gitdiagram.com/startups-sg-org/constructo/diagram.png" alt="Diagrama da arquitetura do repositório Constructo" width="100%" />
+  </a>
+  <br />
+  <sub>Diagrama da arquitetura e das relações entre os principais módulos do repositório.</sub>
+</div>
+
 ```text
 apps/
 ├── web/       Aplicação React + TypeScript + Vite
