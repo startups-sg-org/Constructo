@@ -66,6 +66,7 @@ export default function ResumoPainel() {
         listarEmpreendimentos({ signal: controller.signal })
             .then((lista) => {
                 if (controller.signal.aborted) return;
+                setErroObras(null);
                 setEmpreendimentos(lista);
                 setCarregandoObras(false);
 
@@ -118,11 +119,16 @@ export default function ResumoPainel() {
             });
 
         return () => controller.abort();
-    }, [dados.quantidadeDeObras]);
+    }, [dados]);
+
+    const empreendimentosAtivos = useMemo(
+        () => (dados.quantidadeDeObras > 0 ? empreendimentos : []),
+        [dados.quantidadeDeObras, empreendimentos],
+    );
 
     const empreendimentosFiltrados = useMemo(() => {
         const termo = busca.trim().toLocaleLowerCase("pt-BR");
-        return empreendimentos.filter((obra) => {
+        return empreendimentosAtivos.filter((obra) => {
             const matchStatus = filtroStatus === "TODOS" || obra.status === filtroStatus;
             if (!matchStatus) return false;
             if (!termo) return true;
@@ -133,7 +139,7 @@ export default function ResumoPainel() {
                 .toLocaleLowerCase("pt-BR");
             return texto.includes(termo);
         });
-    }, [busca, empreendimentos, enriquecimento, filtroStatus]);
+    }, [busca, empreendimentosAtivos, enriquecimento, filtroStatus]);
 
     const dadosConsolidados = useMemo(() => {
         const contagens: Record<Empreendimento["status"], number> = {
@@ -325,7 +331,7 @@ export default function ResumoPainel() {
                     </div>
                 </div>
 
-                {carregandoObras ? (
+                {dados.quantidadeDeObras > 0 && carregandoObras ? (
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
                         {[1, 2, 3].map((idx) => (
                             <div
@@ -351,16 +357,16 @@ export default function ResumoPainel() {
                 ) : empreendimentosFiltrados.length === 0 ? (
                     <div className="rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-8 text-center shadow-[var(--lp-card-shadow)]">
                         <p className="font-[var(--font-luxury-display)] text-base font-semibold text-[var(--lp-text-primary)]">
-                            {empreendimentos.length === 0
+                            {empreendimentosAtivos.length === 0
                                 ? "Nenhum empreendimento cadastrado ainda"
                                 : "Nenhum empreendimento corresponde aos filtros"}
                         </p>
                         <p className="mt-1.5 text-sm text-[var(--lp-text-muted)]">
-                            {empreendimentos.length === 0
+                            {empreendimentosAtivos.length === 0
                                 ? "Cadastre o primeiro empreendimento para acompanhar o portfólio da empresa."
                                 : "Limpe a busca ou troque o filtro de status para visualizar outras obras."}
                         </p>
-                        {empreendimentos.length === 0 ? (
+                        {empreendimentosAtivos.length === 0 ? (
                             <Link
                                 to="/admin/empreendimentos/novo"
                                 className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[var(--lp-gold)] px-4 py-2 text-sm font-semibold text-[var(--lp-btn-gold-text)] no-underline hover:bg-[var(--lp-gold-hover)]"
@@ -578,7 +584,7 @@ export default function ResumoPainel() {
                                                     </div>
                                                     <div className="flex items-center justify-between text-[11px] text-[var(--lp-text-muted)]">
                                                         <span>Financeiro: {pctFinanceiro ?? 0}%</span>
-                                                        {progresso?.valor_contratado && progresso.valor_contratado !== "0.00" ? (
+                                                        {progresso && Number(progresso.valor_contratado) > 0 ? (
                                                             <span className="font-medium text-[var(--lp-text-body)]">
                                                                 {formatarMoedaDecimal(progresso.valor_medido)}
                                                             </span>

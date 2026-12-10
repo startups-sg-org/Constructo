@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher, useLoaderData } from "react-router-dom";
 
 import EvidenceChecklist from "../../../componentes/EvidenceChecklist/EvidenceChecklist";
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 import ProtocolStatusIndicator from "../../../componentes/ProtocolStatusIndicator/ProtocolStatusIndicator";
 import {
     Button,
@@ -18,6 +19,18 @@ export default function EvidenceCapturePage() {
     const [itemSelecionado, setItemSelecionado] = useState<number | null>(null);
     const fetcher = useFetcher();
     const resultado = fetcher.data as ResultadoAcao | undefined;
+    const ultimoResultadoNotificado = useRef<ResultadoAcao | undefined>(undefined);
+
+    useEffect(() => {
+        if (
+            fetcher.state === "idle" &&
+            resultado?.ok &&
+            ultimoResultadoNotificado.current !== resultado
+        ) {
+            ultimoResultadoNotificado.current = resultado;
+            window.dispatchEvent(new Event(PROGRESS_UPDATED_EVENT));
+        }
+    }, [fetcher.state, resultado]);
 
     return (
         <div className="grid gap-5">

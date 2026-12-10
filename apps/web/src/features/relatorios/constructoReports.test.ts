@@ -11,9 +11,10 @@ import {
 } from "./constructoReports";
 import * as pdfCanvas from "./pdfCanvas";
 import { pdfText, wrap } from "./pdfCanvas";
+import { drawSection } from "./pdfDraw";
 import { compilarDocumentoPdf } from "./pdfGenerator";
 import { PageFlow, rowsThatFit, splitNote, tableBlock } from "./pdfLayout";
-import { TABLE } from "./pdfStyles";
+import { CONSTRUCTO_PALETTES, SECTION, TABLE } from "./pdfStyles";
 import type { SecaoRelatorio } from "./pdfTypes";
 
 function criarDossieTeste(): BoletimMedicaoDossie {
@@ -487,5 +488,58 @@ describe("motor editorial de relatórios PDF Constructo", () => {
         const header = String.fromCharCode(...bytes.slice(0, 5));
         expect(header).toBe("%PDF-");
         expect(typeof wrap).toBe("function");
+    });
+
+    it("quebra textos de notas na largura útil real de 8pt sem estourar a borda do cartão", async () => {
+        const { jsPDF } = await import("jspdf");
+        const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+        const boxW = 520;
+        const innerW = boxW - SECTION.paddingX * 2 - 4;
+        const textosDesenhados: Array<{ texto: string; fontSize: number }> = [];
+        const origText = doc.text.bind(doc);
+        vi.spyOn(doc, "text").mockImplementation(((text: string | string[], x: number, y: number, options?: unknown) => {
+            if (typeof text === "string") {
+                textosDesenhados.push({ texto: text, fontSize: doc.getFontSize() });
+            }
+            return origText(text, x, y, options as never);
+        }) as typeof doc.text);
+
+        // Simula fonte pequena ativa antes de desenhar a seção
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6);
+
+        drawSection(
+            doc,
+            {
+                x: 36,
+                y: 96,
+                w: boxW,
+                h: 260,
+                section: {
+                    id: "teste-nota-wrap",
+                    kind: "notes",
+                    title: "Memória Técnica e Parecer de Engenharia",
+                    source: "Auditoria Constructo",
+                    layout: "full",
+                    items: [
+                        {
+                            title: "1. Resumo Executivo e Escopo Medido",
+                            badge: "Aprovado",
+                            tone: "padrao",
+                            body: 'O Boletim de Medição Nº 01 (competência 2026-11) abrange 1 item(ns) contratuais ligados a Fundação no contrato "Empreitada Principal — Maison Champagne", executado por Vértice Acabamentos. Esta medição soma R$ 45.312,00 após glosas, elevando o acumulado para R$ 45.312,00.',
+                        },
+                    ],
+                },
+            },
+            CONSTRUCTO_PALETTES.dossie,
+        );
+
+        const linhasCorpo = textosDesenhados.filter((item) => item.fontSize === 8);
+        expect(linhasCorpo.length).toBeGreaterThanOrEqual(2);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        for (const linha of linhasCorpo) {
+            expect(doc.getTextWidth(linha.texto)).toBeLessThanOrEqual(innerW - 22 + 0.5);
+        }
     });
 });

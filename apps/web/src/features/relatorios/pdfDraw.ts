@@ -239,7 +239,7 @@ function drawFacts(
         doc.setFont("helvetica", "bold");
         doc.setFontSize(fitSize(doc, item.value, colW - 12, 8.8, 6.2));
         doc.setTextColor(INK.text);
-        doc.text(pdfText(item.value), cx + 7, cy + 22);
+        doc.text(ellipsize(doc, item.value, colW - 12), cx + 7, cy + 22);
 
         if (item.hint && cellH >= 31) {
             doc.setFont("helvetica", "normal");
@@ -262,36 +262,41 @@ function drawNotes(
     for (const item of sec.items) {
         if (cursorY + 32 > maxBottom) break;
         const toneColor = NOTE_TONE_COLOR[item.tone ?? "padrao"] ?? palette.primary;
-        const lines = wrap(doc, item.body, inner.w - 20);
-        const neededH = 22 + lines.length * 10.5;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        const lines = wrap(doc, item.body, inner.w - 22);
+        const neededH = 26 + lines.length * 10.5;
         const blockH = Math.min(neededH, maxBottom - cursorY);
 
         roundRect(doc, inner.x, cursorY, inner.w, blockH, 4, INK.surfaceAlt, INK.border, 0.5);
         roundRect(doc, inner.x, cursorY, 3, blockH, 1, toneColor);
 
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
-        doc.setTextColor(INK.text);
-        doc.text(ellipsize(doc, item.title, inner.w - 92), inner.x + 10, cursorY + 13);
-
+        let badgeW = 0;
         if (item.badge) {
             const bText = pdfText(item.badge);
+            doc.setFont("helvetica", "bold");
             doc.setFontSize(6.8);
-            const bw = Math.min(82, doc.getTextWidth(bText) + 10);
+            badgeW = Math.min(92, doc.getTextWidth(bText) + 10);
             roundRect(
                 doc,
-                inner.x + inner.w - bw - 8,
+                inner.x + inner.w - badgeW - 8,
                 cursorY + 5,
-                bw,
+                badgeW,
                 12,
                 3,
                 tint(toneColor, 0.85),
             );
             doc.setTextColor(toneColor);
-            doc.text(ellipsize(doc, bText, bw - 6), inner.x + inner.w - bw / 2 - 8, cursorY + 13, {
+            doc.text(ellipsize(doc, bText, badgeW - 6), inner.x + inner.w - badgeW / 2 - 8, cursorY + 13, {
                 align: "center",
             });
         }
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.setTextColor(INK.text);
+        const titleMaxW = Math.max(60, inner.w - (badgeW > 0 ? badgeW + 24 : 20));
+        doc.text(ellipsize(doc, item.title, titleMaxW), inner.x + 10, cursorY + 13);
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
@@ -690,7 +695,12 @@ function drawTable(
             const usableW = Math.max(12, w - TABLE.cellPaddingX * 2);
             const raw = pdfText(row[cIdx] ?? "");
             if (raw.includes("\n")) {
-                return raw.split("\n").slice(0, 3);
+                const partes = raw.split("\n");
+                return (
+                    col.wrap && !col.noEllipsize
+                        ? partes.flatMap((parte) => wrap(doc, parte, usableW))
+                        : partes
+                ).slice(0, 3);
             }
             if (col.wrap) {
                 return wrap(doc, raw, usableW).slice(0, 3);
@@ -882,20 +892,20 @@ function drawSignatures(
         doc.setFont("helvetica", "bold");
         doc.setFontSize(fitSize(doc, sig.name, cardW - 16, 8.5, 6.8));
         doc.setTextColor(INK.text);
-        doc.text(pdfText(sig.name), sx + 8, sy + cardH - 20);
+        doc.text(ellipsize(doc, sig.name, cardW - 16), sx + 8, sy + cardH - 20);
 
         if (sig.credential) {
             doc.setFont("helvetica", "normal");
             doc.setFontSize(fitSize(doc, sig.credential, cardW - 16, 7, 5.8));
             doc.setTextColor(INK.muted);
-            doc.text(pdfText(sig.credential), sx + 8, sy + cardH - 11.5);
+            doc.text(ellipsize(doc, sig.credential, cardW - 16), sx + 8, sy + cardH - 11.5);
         }
 
         const statusLine = sig.signedAt ? `${sig.status} • ${sig.signedAt}` : sig.status;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(fitSize(doc, statusLine, cardW - 16, 6.8, 5.6));
         doc.setTextColor(INK.subtle);
-        doc.text(pdfText(statusLine), sx + 8, sy + cardH - 3.5);
+        doc.text(ellipsize(doc, statusLine, cardW - 16), sx + 8, sy + cardH - 3.5);
     });
 }
 

@@ -197,9 +197,7 @@ class FinanceiroRepo:
             raise FinanceiroError(422, str(erro)) from erro
 
         novo_status = StatusLancamentoEnum(dados.get("status", obj.status))
-        nova_data_pagamento = (
-            dados["data_pagamento"] if "data_pagamento" in dados else obj.data_pagamento
-        )
+        nova_data_pagamento = dados.get("data_pagamento", obj.data_pagamento)
         if novo_status == StatusLancamentoEnum.PAGO and nova_data_pagamento is None:
             raise FinanceiroError(
                 422,
@@ -237,8 +235,12 @@ class FinanceiroRepo:
         db: AsyncSession,
         empreendimento_id: int,
         regime: RegimeFinanceiroEnum,
+        contrato_id: uuid.UUID | None = None,
     ) -> tuple[list[tuple[str, str, str, Decimal]], list[tuple[str, Decimal]]]:
         """Retorna lançamentos ativos e boletins válidos mapeados à competência do regime."""
+        if contrato_id is not None:
+            await self._validar_contrato_empreendimento(db, empreendimento_id, contrato_id)
+
         stmt_lancamentos = select(
             LancamentoFinanceiro.competencia,
             LancamentoFinanceiro.data_pagamento,
@@ -250,6 +252,10 @@ class FinanceiroRepo:
             LancamentoFinanceiro.empreendimento_id == empreendimento_id,
             LancamentoFinanceiro.status != StatusLancamentoEnum.CANCELADO.value,
         )
+        if contrato_id is not None:
+            stmt_lancamentos = stmt_lancamentos.where(
+                LancamentoFinanceiro.contrato_id == contrato_id
+            )
         if regime == RegimeFinanceiroEnum.CAIXA:
             stmt_lancamentos = stmt_lancamentos.where(
                 LancamentoFinanceiro.status == StatusLancamentoEnum.PAGO.value,
@@ -282,6 +288,8 @@ class FinanceiroRepo:
                 BoletimMedicao.id.not_in(subquery_estornados),
             )
         )
+        if contrato_id is not None:
+            stmt_boletins = stmt_boletins.where(BoletimMedicao.contrato_id == contrato_id)
         if regime == RegimeFinanceiroEnum.CAIXA:
             stmt_boletins = stmt_boletins.where(
                 BoletimMedicao.status == StatusBoletimEnum.FATURADO.value,
@@ -309,10 +317,11 @@ class FinanceiroRepo:
         db: AsyncSession,
         empreendimento_id: int,
         regime: RegimeFinanceiroEnum,
+        contrato_id: uuid.UUID | None = None,
     ) -> list[EvolucaoMensalItem_Schema]:
         await self._exigir_empreendimento(db, empreendimento_id)
         lancamentos, boletins = await self._carregar_movimentos_obra(
-            db, empreendimento_id, regime
+            db, empreendimento_id, regime, contrato_id=contrato_id
         )
 
         acumulador: dict[str, dict[str, Decimal]] = {}
@@ -357,10 +366,11 @@ class FinanceiroRepo:
         empreendimento_id: int,
         regime: RegimeFinanceiroEnum,
         competencia: str | None = None,
+        contrato_id: uuid.UUID | None = None,
     ) -> DreEmpreendimento_Schema:
         await self._exigir_empreendimento(db, empreendimento_id)
         lancamentos, boletins = await self._carregar_movimentos_obra(
-            db, empreendimento_id, regime
+            db, empreendimento_id, regime, contrato_id=contrato_id
         )
 
         totais: dict[str, Decimal] = {

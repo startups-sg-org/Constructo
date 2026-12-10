@@ -5,7 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.banco_de_dados.connections.database_postgres import Base, get_db
@@ -499,6 +499,106 @@ def test_crud_lancamentos_validacoes_e_exclusao(tmp_path):
             assert (
                 cliente.get(f"/empreendimentos/{emp_id}/financeiro/lancamentos").json() == []
             )
+    finally:
+        app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
+
+
+def test_dre_e_evolucao_filtram_por_contrato_id(tmp_path):
+    engine, factory, emp_id, contrato_a_id, _item_id, fornecer_sessao = _criar_cliente_teste(
+        tmp_path, "fin_contrato_filtro.db"
+    )
+
+    async def semear():
+        async with factory() as session:
+            contratante = await session.scalar(
+                select(Empresa.id).where(Empresa.type == "contratante")
+            )
+            contratada = await session.scalar(
+                select(Empresa.id).where(Empresa.type == "contratada")
+            )
+            contrato_b_id = uuid.uuid4()
+            session.add(
+                Contrato(
+                    id=contrato_b_id,
+                    empreendimento_id=emp_id,
+                    contratante_id=contratante,
+                    contratado_id=contratada,
+                    descricao="Contrato B",
+                    objeto="Acabamentos B",
+                    valor_total=Decimal("200000.00"),
+                    bdi_padrao=Decimal("0.00"),
+                    status="ativo",
+                )
+            )
+            await session.flush()
+            session.add(
+                BoletimMedicao(
+                    id=uuid.uuid4(),
+                    contrato_id=contrato_a_id,
+                    numero_sequencial=1,
+                    competencia="2026-10",
+                    status="APROVADO",
+                    valor_bruto=Decimal("50000.00"),
+                    valor_liquido=Decimal("47500.00"),
+                )
+            )
+            session.add(
+                BoletimMedicao(
+                    id=uuid.uuid4(),
+                    contrato_id=contrato_b_id,
+                    numero_sequencial=1,
+                    competencia="2026-11",
+                    status="APROVADO",
+                    valor_bruto=Decimal("20000.00"),
+                    valor_liquido=Decimal("19000.00"),
+                )
+            )
+            await session.commit()
+            return contrato_b_id
+
+    contrato_b_id = asyncio.run(semear())
+    app.dependency_overrides[get_db] = fornecer_sessao
+    app.dependency_overrides[get_usuario_autenticado] = lambda: SimpleNamespace(
+        id=1, ativo=True, papel="ADMIN"
+    )
+
+    try:
+        with TestClient(app) as cliente:
+            r_lanc = cliente.post(
+                f"/empreendimentos/{emp_id}/financeiro/lancamentos",
+                json={
+                    "tipo": "DESPESA",
+                    "categoria_dre": "CUSTO_DIRETO_MATERIAL",
+                    "descricao": "Aço Contrato A",
+                    "competencia": "2026-10",
+                    "status": "PAGO",
+                    "data_pagamento": "2026-10-15",
+                    "valor": "10000.00",
+                    "contrato_id": str(contrato_a_id),
+                },
+            )
+            assert r_lanc.status_code == 201
+
+            dre_global = cliente.get(f"/empreendimentos/{emp_id}/financeiro/dre").json()
+            assert dre_global["kpis"]["custo_total"] == "76500.00"
+
+            dre_a = cliente.get(
+                f"/empreendimentos/{emp_id}/financeiro/dre?contrato_id={contrato_a_id}"
+            ).json()
+            assert dre_a["kpis"]["custo_total"] == "57500.00"
+
+            dre_b = cliente.get(
+                f"/empreendimentos/{emp_id}/financeiro/dre?contrato_id={contrato_b_id}"
+            ).json()
+            assert dre_b["kpis"]["custo_total"] == "19000.00"
+
+            evo_a = cliente.get(
+                f"/empreendimentos/{emp_id}/financeiro/evolucao-mensal?contrato_id={contrato_a_id}"
+            ).json()
+            assert len(evo_a) == 1
+            assert evo_a[0]["competencia"] == "2026-10"
+            assert evo_a[0]["saidas"] == "57500.00"
     finally:
         app.dependency_overrides.clear()
         asyncio.run(engine.dispose())

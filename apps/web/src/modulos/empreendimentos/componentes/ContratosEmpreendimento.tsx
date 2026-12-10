@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLoaderData, useRevalidator } from "react-router-dom";
 
 import EstadoVazio from "../../../componentes/EstadoVazio/EstadoVazio";
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 import type { carregarContratosEmpreendimento } from "../../../features/contratos/contratos.loader";
 import { formatarMoedaDecimal } from "../../../features/contratos/contratos.service";
 import BoletinsMedicaoContrato from "./BoletinsMedicaoContrato";
@@ -22,6 +23,7 @@ export default function ContratosEmpreendimento() {
 
     async function recarregarPagina() {
         await revalidator.revalidate();
+        window.dispatchEvent(new Event(PROGRESS_UPDATED_EVENT));
     }
 
     return (

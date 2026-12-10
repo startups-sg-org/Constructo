@@ -139,9 +139,9 @@ export function DonutCalloutSvg({
                     stroke="var(--lp-border)"
                     strokeWidth="22"
                 />
-                {arcos.map((arco) => (
+                {arcos.map((arco, idx) => (
                     <circle
-                        key={arco.rotulo}
+                        key={`${arco.rotulo}-${idx}`}
                         cx={cx}
                         cy={cy}
                         r={r}
@@ -154,7 +154,7 @@ export function DonutCalloutSvg({
                     />
                 ))}
 
-                {arcos.slice(0, 5).map((arco) => {
+                {arcos.map((arco, idx) => {
                     const cos = Math.cos(arco.meioAnguloRad);
                     const sin = Math.sin(arco.meioAnguloRad);
                     const x1 = cx + cos * (r + 12);
@@ -165,7 +165,7 @@ export function DonutCalloutSvg({
                     const x3 = x2 + (direita ? 14 : -14);
 
                     return (
-                        <g key={`callout-${arco.rotulo}`} className="hidden sm:inline">
+                        <g key={`callout-${arco.rotulo}-${idx}`} className="hidden sm:inline">
                             <polyline
                                 points={`${x1},${y1} ${x2},${y2} ${x3},${y2}`}
                                 fill="none"
@@ -189,8 +189,8 @@ export function DonutCalloutSvg({
             </svg>
 
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--lp-text-muted)] sm:hidden">
-                {validos.map((item) => (
-                    <span key={item.rotulo} className="inline-flex items-center gap-1.5">
+                {validos.map((item, idx) => (
+                    <span key={`${item.rotulo}-${idx}`} className="inline-flex items-center gap-1.5">
                         <span
                             className="h-2 w-2 rounded-full"
                             style={{ backgroundColor: item.cor }}

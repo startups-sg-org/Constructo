@@ -40,6 +40,7 @@ const CORES_DRE = [
     "#0284C7",
     "#9A6B16",
     "#64748B",
+    "#8B5CF6",
 ] as const;
 
 function slugArquivo(texto: string): string {
@@ -924,7 +925,10 @@ export function buildPainelObraReport(
         0,
         Math.min(100, Math.round(num(progresso?.percentual_fisico ?? progresso?.percentual))),
     );
-    const custoTotal = dre?.kpis.custo_total ?? progresso?.valor_medido ?? "0";
+    const filtroEtapaAtivo = etapaFiltroNome !== "Todas as macroetapas";
+    const custoTotal = filtroEtapaAtivo
+        ? progresso?.valor_medido ?? "0"
+        : dre?.kpis.custo_total ?? progresso?.valor_medido ?? "0";
     const receitaLiquida = dre?.kpis.receita_liquida ?? "0";
     const resultadoLiquido = dre?.kpis.resultado_liquido ?? "0";
     const margem = dre?.kpis.margem_liquida_percentual ?? "0";
@@ -985,8 +989,11 @@ export function buildPainelObraReport(
             source: "Módulo Financeiro / DRE",
             layout: "half",
             format: formatarMoedaCurta,
-            segments: linhasCusto.slice(0, 5).map((l, idx) => ({
-                label: l.nome.replace(/^Custos Diretos — /, "").split(" (")[0],
+            segments: linhasCusto.map((l, idx) => ({
+                label: l.nome
+                    .replace(/^\([+-=]\)\s*/, "")
+                    .replace(/^Custos Diretos — /, "")
+                    .split(" (")[0],
                 value: Math.abs(num(l.valor)),
                 formatted: formatarMoedaDecimal(String(Math.abs(num(l.valor)).toFixed(2))),
                 color: CORES_DRE[idx % CORES_DRE.length],
@@ -1129,9 +1136,10 @@ export function buildPainelObraReport(
     flow.nextPage("Contratos, Medições e DRE");
 
     if (contratos.length > 0) {
+        const statusMedidos = new Set<StatusBoletim>(["APROVADO", "FATURADO", "ESTORNADO"]);
         const medidoPorContrato = new Map<string, number>();
         for (const b of boletins) {
-            if (b.status === "ESTORNADO") continue;
+            if (!statusMedidos.has(b.status)) continue;
             medidoPorContrato.set(
                 b.contrato_id,
                 (medidoPorContrato.get(b.contrato_id) ?? 0) + num(b.valor_bruto),
@@ -1155,7 +1163,7 @@ export function buildPainelObraReport(
             ],
             rows: contratos.map((c) => {
                 const totalCtr = Math.max(0, num(c.valor_total));
-                const medidoCtr = medidoPorContrato.get(c.id) ?? 0;
+                const medidoCtr = Math.max(0, medidoPorContrato.get(c.id) ?? 0);
                 const pctCtr = totalCtr > 0 ? Math.min(100, (medidoCtr / totalCtr) * 100) : 0;
                 return [
                     c.objeto,

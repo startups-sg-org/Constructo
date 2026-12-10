@@ -158,7 +158,9 @@ export default function PainelExecutivoObra({
         fatiasDonut = linhasCustoDre.slice(0, 5).map((linha, idx) => {
             const val = Math.abs(Number(linha.valor) || 0);
             return {
-                rotulo: linha.nome.replace(/^Custos Diretos — /, ""),
+                rotulo: linha.nome
+                    .replace(/^\([+-=]\)\s*/, "")
+                    .replace(/^Custos Diretos — /, ""),
                 valorNumerico: val,
                 valorFormatado: formatarMoedaDecimal(val),
                 percentual: totalCustos > 0 ? Math.round((val / totalCustos) * 100) : 0,
@@ -166,29 +168,28 @@ export default function PainelExecutivoObra({
             };
         });
     } else if ((progresso?.macroetapas?.length ?? 0) > 0) {
-        const etapasComMedido = progresso!.macroetapas.filter(
-            (m) => (Number(m.valor_medido) || 0) > 0 || (Number(m.valor_contratado) || 0) > 0,
+        const etapasComContratado = progresso!.macroetapas.filter(
+            (m) => (Number(m.valor_contratado) || 0) > 0,
         );
-        if (etapasComMedido.length > 0) {
-            const totalContratadoEtapas = etapasComMedido.reduce(
+        if (etapasComContratado.length > 0) {
+            const totalContratadoEtapas = etapasComContratado.reduce(
                 (acc, m) => acc + (Number(m.valor_contratado) || 0),
                 0,
             );
-            centroDonutValor = formatarCompactoBRL(totalContratadoEtapas);
-            centroDonutSub = "TOTAL";
-            fatiasDonut = etapasComMedido.slice(0, 5).map((m, idx) => {
-                const val = Number(m.valor_contratado) || 0;
-                return {
-                    rotulo: m.nome,
-                    valorNumerico: val,
-                    valorFormatado: formatarMoedaDecimal(val),
-                    percentual:
-                        totalContratadoEtapas > 0
-                            ? Math.round((val / totalContratadoEtapas) * 100)
-                            : 0,
-                    cor: PALETA_DONUT[idx % PALETA_DONUT.length],
-                };
-            });
+            if (totalContratadoEtapas > 0) {
+                centroDonutValor = formatarCompactoBRL(totalContratadoEtapas);
+                centroDonutSub = "TOTAL";
+                fatiasDonut = etapasComContratado.slice(0, 5).map((m, idx) => {
+                    const val = Number(m.valor_contratado) || 0;
+                    return {
+                        rotulo: m.nome,
+                        valorNumerico: val,
+                        valorFormatado: formatarMoedaDecimal(val),
+                        percentual: Math.round((val / totalContratadoEtapas) * 100),
+                        cor: PALETA_DONUT[idx % PALETA_DONUT.length],
+                    };
+                });
+            }
         }
     }
 
@@ -240,7 +241,16 @@ export default function PainelExecutivoObra({
         return acc;
     }, []);
 
-    const margemValor = dre ? Number(dre.kpis.margem_liquida_percentual) || 0 : pctFisico ?? 0;
+    const temDreComMovimento = Boolean(
+        dre &&
+            (Number(dre.kpis.receita_liquida) !== 0 ||
+                Number(dre.kpis.custo_total) !== 0 ||
+                Number(dre.kpis.resultado_liquido) !== 0),
+    );
+    const temReceitaDre = Boolean(dre && Number(dre.kpis.receita_liquida) > 0);
+    const margemValor = temReceitaDre
+        ? Number(dre!.kpis.margem_liquida_percentual) || 0
+        : pctFisico ?? 0;
     const margemClamped = Math.max(0, Math.min(100, margemValor));
     const raioSemi = 74;
     const circunfSemi = Math.PI * raioSemi;
@@ -259,17 +269,25 @@ export default function PainelExecutivoObra({
               Secundaria: clampPct(item.percentual_financeiro),
           }));
 
-    const valorHeroPrincipal = dre
-        ? formatarMoedaDecimal(dre.kpis.custo_total)
-        : progresso && progresso.valor_contratado !== "0.00"
-          ? formatarMoedaDecimal(progresso.valor_medido)
-          : `${pctFisico ?? 0}%`;
+    const temCustoDre = temDreComMovimento && Number(dre?.kpis.custo_total ?? 0) > 0;
+    const temMedido = Boolean(progresso && Number(progresso.valor_medido) > 0);
+    const temContratado = Boolean(progresso && Number(progresso.valor_contratado) > 0);
 
-    const labelHeroPrincipal = dre
+    const valorHeroPrincipal = temCustoDre
+        ? formatarMoedaDecimal(dre!.kpis.custo_total)
+        : temMedido
+          ? formatarMoedaDecimal(progresso!.valor_medido)
+          : temContratado
+            ? formatarMoedaDecimal(progresso!.valor_contratado)
+            : `${pctFisico ?? 0}%`;
+
+    const labelHeroPrincipal = temCustoDre
         ? "Custo Total Acumulado"
-        : progresso && progresso.valor_contratado !== "0.00"
+        : temMedido
           ? "Valor Medido Acumulado"
-          : "Avanço Físico Global";
+          : temContratado
+            ? "Valor Total Contratado"
+            : "Avanço Físico Global";
 
     return (
         <div
@@ -437,11 +455,13 @@ export default function PainelExecutivoObra({
                         </div>
                         <div className="flex items-center justify-between gap-4 border-t border-[var(--lp-border-soft)] pt-2">
                             <dt className="font-semibold text-[#F97316]">
-                                {dre ? "Resultado líquido" : "Avanço físico / financeiro"}
+                                {temDreComMovimento
+                                    ? "Resultado líquido"
+                                    : "Avanço físico / financeiro"}
                             </dt>
                             <dd className="font-bold tabular-nums text-[#F97316]">
-                                {dre
-                                    ? formatarMoedaDecimal(dre.kpis.resultado_liquido)
+                                {temDreComMovimento
+                                    ? formatarMoedaDecimal(dre!.kpis.resultado_liquido)
                                     : `${pctFisico ?? 0}% / ${pctFinanceiro ?? 0}%`}
                             </dd>
                         </div>
@@ -454,7 +474,7 @@ export default function PainelExecutivoObra({
                 {/* Medidor semicircular aberto posicionado no quadrante superior direito sobre o prédio */}
                 <div className="obra-overview-gauge flex flex-col items-center rounded-2xl px-6 py-4 lg:ml-auto lg:mt-6 lg:w-full lg:max-w-[340px]">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--lp-text-primary)]">
-                        {dre ? "Margem de lucro" : "Avanço físico global"}
+                        {temReceitaDre ? "Margem de lucro" : "Avanço físico global"}
                     </h3>
 
                     <div className="relative mt-3 flex w-full max-w-[230px] flex-col items-center">
@@ -491,12 +511,14 @@ export default function PainelExecutivoObra({
 
                         <div className="-mt-11 text-center">
                             <p className="font-[var(--font-luxury-display)] text-3xl font-bold tabular-nums text-[var(--lp-text-primary)]">
-                                {dre
-                                    ? `${dre.kpis.margem_liquida_percentual}%`
+                                {temReceitaDre
+                                    ? `${dre!.kpis.margem_liquida_percentual}%`
                                     : `${pctFisico ?? 0}%`}
                             </p>
                             <p className="text-[11px] font-medium text-[var(--lp-text-muted)]">
-                                {dre ? "Margem líquida apurada" : "Progresso físico consolidado"}
+                                {temReceitaDre
+                                    ? "Margem líquida apurada"
+                                    : "Progresso físico consolidado"}
                             </p>
                         </div>
                     </div>
@@ -505,11 +527,11 @@ export default function PainelExecutivoObra({
                         <div className="flex items-center justify-between gap-4">
                             <span className="inline-flex items-center gap-2 text-[var(--lp-text-primary)]">
                                 <span className="h-2.5 w-2.5 rounded-[2px] bg-[#2DD4BF]" />
-                                {dre ? "Resultado líquido" : "Avanço físico"}
+                                {temDreComMovimento ? "Resultado líquido" : "Avanço físico"}
                             </span>
                             <span className="font-semibold tabular-nums text-[var(--lp-text-primary)]">
-                                {dre
-                                    ? formatarMoedaDecimal(dre.kpis.resultado_liquido)
+                                {temDreComMovimento
+                                    ? formatarMoedaDecimal(dre!.kpis.resultado_liquido)
                                     : `${pctFisico ?? 0}%`}
                             </span>
                         </div>

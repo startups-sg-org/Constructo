@@ -27,10 +27,12 @@ import {
     type ItemDonutCallout,
     type ItemRankingBarra,
 } from "../../../componentes/observatorio/GraficosObservatorio";
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 import {
     formatarMoedaDecimal,
     listarBoletinsMedicao,
     listarContratosEmpreendimento,
+    obterProgressoEmpreendimento,
     type BoletimMedicao,
     type ContratoResumo,
     type ProgressoEmpreendimento,
@@ -67,6 +69,7 @@ const CORES_DRE = [
     "#2DD4BF",
     "#D8B673",
     "#94A3B8",
+    "#8B5CF6",
 ] as const;
 
 const ROTULOS_STATUS_BOLETIM: Record<StatusBoletim, string> = {
@@ -106,43 +109,86 @@ export default function PainelAnaliticoObra({
     const [etapaFiltro, setEtapaFiltro] = useState<string>("TODAS");
     const [contratoFiltro, setContratoFiltro] = useState<string>("TODOS");
 
-    const [drePorRegime, setDrePorRegime] = useState<
-        Partial<Record<RegimeFinanceiro, DreEmpreendimento>>
+    const [drePorFiltro, setDrePorFiltro] = useState<Record<string, DreEmpreendimento>>({});
+    const [evolucaoPorFiltro, setEvolucaoPorFiltro] = useState<
+        Record<string, EvolucaoMensalItem[]>
     >({});
-    const [evolucaoPorRegime, setEvolucaoPorRegime] = useState<
-        Partial<Record<RegimeFinanceiro, EvolucaoMensalItem[]>>
+    const [progressoPorContrato, setProgressoPorContrato] = useState<
+        Record<string, ProgressoEmpreendimento>
     >({});
+    const [versaoRecarga, setVersaoRecarga] = useState(0);
     const [contratos, setContratos] = useState<ContratoResumo[]>([]);
     const [boletins, setBoletins] = useState<BoletimMedicao[]>([]);
     const { gerando: gerandoPdf, baixarPdf } = useGeradorRelatorioPdf();
 
-    const dre = drePorRegime[regime] ?? (regime === "competencia" ? dreInicial : null);
+    const contratoSelecionadoId = contratoFiltro !== "TODOS" ? contratoFiltro : null;
+    const chaveFinanceira = `${versaoRecarga}:${regime}:${contratoSelecionadoId ?? "TODOS"}`;
+    const usandoBaseInicial =
+        versaoRecarga === 0 && regime === "competencia" && contratoSelecionadoId === null;
+
+    const progressoAtivo = contratoSelecionadoId
+        ? (progressoPorContrato[`${versaoRecarga}:${contratoSelecionadoId}`] ?? progresso)
+        : progresso;
+    const dre = drePorFiltro[chaveFinanceira] ?? (usandoBaseInicial ? dreInicial : null);
     const evolucao = useMemo(
-        () => evolucaoPorRegime[regime] ?? (regime === "competencia" ? evolucaoInicial : []),
-        [evolucaoInicial, evolucaoPorRegime, regime],
+        () =>
+            evolucaoPorFiltro[chaveFinanceira] ?? (usandoBaseInicial ? evolucaoInicial : []),
+        [evolucaoInicial, evolucaoPorFiltro, chaveFinanceira, usandoBaseInicial],
     );
+
+    useEffect(() => {
+        const aoAtualizar = () => setVersaoRecarga((v) => v + 1);
+        window.addEventListener(PROGRESS_UPDATED_EVENT, aoAtualizar);
+        return () => window.removeEventListener(PROGRESS_UPDATED_EVENT, aoAtualizar);
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
 
-        obterDreEmpreendimento(empreendimento.id, regime, null, { signal: controller.signal })
+        obterDreEmpreendimento(
+            empreendimento.id,
+            regime,
+            null,
+            { signal: controller.signal },
+            contratoSelecionadoId,
+        )
             .then((dados) => {
                 if (!controller.signal.aborted) {
-                    setDrePorRegime((atual) => ({ ...atual, [regime]: dados }));
+                    setDrePorFiltro((atual) => ({ ...atual, [chaveFinanceira]: dados }));
                 }
             })
             .catch(() => undefined);
 
-        obterEvolucaoMensal(empreendimento.id, regime, { signal: controller.signal })
+        obterEvolucaoMensal(
+            empreendimento.id,
+            regime,
+            { signal: controller.signal },
+            contratoSelecionadoId,
+        )
             .then((dados) => {
                 if (!controller.signal.aborted) {
-                    setEvolucaoPorRegime((atual) => ({ ...atual, [regime]: dados }));
+                    setEvolucaoPorFiltro((atual) => ({ ...atual, [chaveFinanceira]: dados }));
                 }
             })
             .catch(() => undefined);
+
+        if (contratoSelecionadoId) {
+            const chaveContrato = `${versaoRecarga}:${contratoSelecionadoId}`;
+            obterProgressoEmpreendimento(
+                empreendimento.id,
+                { signal: controller.signal },
+                contratoSelecionadoId,
+            )
+                .then((dados) => {
+                    if (!controller.signal.aborted) {
+                        setProgressoPorContrato((atual) => ({ ...atual, [chaveContrato]: dados }));
+                    }
+                })
+                .catch(() => undefined);
+        }
 
         return () => controller.abort();
-    }, [empreendimento.id, regime]);
+    }, [chaveFinanceira, contratoSelecionadoId, empreendimento.id, regime, versaoRecarga]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -172,13 +218,22 @@ export default function PainelAnaliticoObra({
             .catch(() => undefined);
 
         return () => controller.abort();
-    }, [empreendimento.id]);
+    }, [empreendimento.id, versaoRecarga]);
+
+    const etapaFiltroEfetivo = useMemo(() => {
+        if (etapaFiltro === "TODAS") return "TODAS";
+        const lista = progressoAtivo?.macroetapas ?? [];
+        if (lista.length === 0) return etapaFiltro;
+        return lista.some((item) => String(item.etapa_id) === etapaFiltro)
+            ? etapaFiltro
+            : "TODAS";
+    }, [etapaFiltro, progressoAtivo?.macroetapas]);
 
     const macroetapasFiltradas = useMemo(() => {
-        const lista = progresso?.macroetapas ?? [];
-        if (etapaFiltro === "TODAS") return lista;
-        return lista.filter((item) => String(item.etapa_id) === etapaFiltro);
-    }, [etapaFiltro, progresso?.macroetapas]);
+        const lista = progressoAtivo?.macroetapas ?? [];
+        if (etapaFiltroEfetivo === "TODAS") return lista;
+        return lista.filter((item) => String(item.etapa_id) === etapaFiltroEfetivo);
+    }, [etapaFiltroEfetivo, progressoAtivo?.macroetapas]);
 
     const contratosFiltrados = useMemo(() => {
         if (contratoFiltro === "TODOS") return contratos;
@@ -198,13 +253,13 @@ export default function PainelAnaliticoObra({
             },
         ];
 
-        if (etapaFiltro !== "TODAS") {
-            const etapa = (progresso?.macroetapas ?? []).find(
-                (item) => String(item.etapa_id) === etapaFiltro,
+        if (etapaFiltroEfetivo !== "TODAS") {
+            const etapa = (progressoAtivo?.macroetapas ?? []).find(
+                (item) => String(item.etapa_id) === etapaFiltroEfetivo,
             );
             chips.push({
                 id: "etapa",
-                rotulo: `Macroetapa: ${etapa?.nome ?? etapaFiltro}`,
+                rotulo: `Macroetapa: ${etapa?.nome ?? etapaFiltroEfetivo}`,
                 aoRemover: () => setEtapaFiltro("TODAS"),
             });
         }
@@ -219,33 +274,82 @@ export default function PainelAnaliticoObra({
         }
 
         return chips;
-    }, [contratoFiltro, contratos, etapaFiltro, progresso?.macroetapas, regime]);
+    }, [contratoFiltro, contratos, etapaFiltroEfetivo, progressoAtivo?.macroetapas, regime]);
 
-    const pctFisico = Math.max(
+    const filtroEtapaAtivo = etapaFiltroEfetivo !== "TODAS";
+    const totalMarcos = filtroEtapaAtivo
+        ? macroetapasFiltradas.reduce((acc, item) => acc + item.total, 0)
+        : (progressoAtivo?.total ?? 0);
+    const marcosConcluidos = filtroEtapaAtivo
+        ? macroetapasFiltradas.reduce((acc, item) => acc + item.concluidos, 0)
+        : (progressoAtivo?.concluidos ?? 0);
+    const pctFisicoRaw = filtroEtapaAtivo
+        ? macroetapasFiltradas.length === 1
+            ? Number(
+                  macroetapasFiltradas[0].percentual_fisico ??
+                      macroetapasFiltradas[0].percentual ??
+                      0,
+              )
+            : totalMarcos > 0
+              ? (marcosConcluidos / totalMarcos) * 100
+              : 0
+        : Number(progressoAtivo?.percentual_fisico ?? progressoAtivo?.percentual ?? 0);
+    const pctFisico = Math.max(0, Math.min(100, Math.round(pctFisicoRaw)));
+
+    const valorMedidoMacroetapas = macroetapasFiltradas.reduce(
+        (acc, item) => acc + (Number(item.valor_medido) || 0),
         0,
-        Math.min(100, Math.round(Number(progresso?.percentual_fisico ?? progresso?.percentual ?? 0))),
     );
-    const totalMarcos = progresso?.total ?? 0;
-    const marcosConcluidos = progresso?.concluidos ?? 0;
-
-    const custoTotalNum = Number(dre?.kpis.custo_total ?? progresso?.valor_medido ?? 0);
-    const valorExecutadoLabel =
-        dre?.kpis.custo_total && Number(dre.kpis.custo_total) > 0
-            ? formatarMoedaDecimal(dre.kpis.custo_total)
-            : formatarMoedaDecimal(progresso?.valor_medido ?? "0");
-
-    const pontosSparklineSaidas = useMemo(() => {
-        if (evolucao.length > 0) {
-            return evolucao.map((item) => Math.max(0, Number(item.saidas)));
+    const boletinsEstornadosIds = useMemo(() => {
+        const ids = new Set<string>();
+        for (const b of boletins) {
+            for (const item of b.itens ?? []) {
+                if (item.boletim_estornado_id) {
+                    ids.add(item.boletim_estornado_id);
+                }
+            }
         }
-        return [12, 18, 22, 29, 34, 41];
-    }, [evolucao]);
+        return ids;
+    }, [boletins]);
+    const valorMedidoBoletinsRecorte = boletinsFiltrados
+        .filter((b) => {
+            if (boletinsEstornadosIds.has(b.id) || b.status === "ESTORNADO") {
+                return false;
+            }
+            return regime === "caixa"
+                ? b.status === "FATURADO" && Boolean(b.faturado_em)
+                : b.status === "APROVADO" || b.status === "FATURADO";
+        })
+        .reduce((acc, b) => acc + (Number(b.valor_liquido) || 0), 0);
+
+    const custoDreNum = Number(dre?.kpis.custo_total ?? 0);
+    const custoTotalNum = filtroEtapaAtivo
+        ? valorMedidoMacroetapas
+        : dre !== null
+          ? regime === "caixa" || custoDreNum > 0
+              ? custoDreNum
+              : contratoSelecionadoId
+                ? valorMedidoBoletinsRecorte
+                : Number(progressoAtivo?.valor_medido ?? 0)
+          : contratoSelecionadoId
+            ? valorMedidoBoletinsRecorte
+            : regime === "caixa"
+              ? 0
+              : Number(progressoAtivo?.valor_medido ?? 0);
+    const valorExecutadoLabel = formatarMoedaDecimal(custoTotalNum.toFixed(2));
+
+    const pontosSparklineSaidas = useMemo(
+        () => evolucao.map((item) => Math.max(0, Number(item.saidas))),
+        [evolucao],
+    );
 
     const pontosSparklineAvanco = useMemo(() => {
         if (macroetapasFiltradas.length >= 2) {
-            return macroetapasFiltradas.map((item) => Number(item.percentual_fisico ?? item.percentual ?? 0));
+            return macroetapasFiltradas.map((item) =>
+                Number(item.percentual_fisico ?? item.percentual ?? 0),
+            );
         }
-        return [8, 20, 35, Math.max(40, pctFisico)];
+        return pctFisico > 0 ? [0, pctFisico] : [];
     }, [macroetapasFiltradas, pctFisico]);
 
     // Linha 2 — Donut 1: Composição DRE
@@ -260,10 +364,13 @@ export default function PainelAnaliticoObra({
         const totalAbs = linhas.reduce((acc, item) => acc + Math.abs(Number(item.valor)), 0);
         if (totalAbs <= 0) return [];
 
-        return linhas.slice(0, 5).map((item, idx) => {
+        return linhas.map((item, idx) => {
             const abs = Math.abs(Number(item.valor));
             return {
-                rotulo: item.nome.replace(/^Custos Diretos — /, "").split(" (")[0],
+                rotulo: item.nome
+                    .replace(/^\([+-=]\)\s*/, "")
+                    .replace(/^Custos Diretos — /, "")
+                    .split(" (")[0],
                 valor: abs,
                 percentual: Math.round((abs / totalAbs) * 100),
                 cor: CORES_DRE[idx % CORES_DRE.length],
@@ -456,12 +563,12 @@ export default function PainelAnaliticoObra({
                     <label className="grid gap-1 text-xs text-[var(--lp-text-muted)]">
                         Macroetapa
                         <select
-                            value={etapaFiltro}
+                            value={etapaFiltroEfetivo}
                             onChange={(e) => setEtapaFiltro(e.target.value)}
                             className="h-9 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-3 text-xs text-[var(--lp-text-primary)]"
                         >
                             <option value="TODAS">Todas as macroetapas</option>
-                            {(progresso?.macroetapas ?? taxonomia?.etapas?.map((e) => ({ etapa_id: e.id, nome: e.nome })) ?? []).map((etapa) => (
+                            {(progressoAtivo?.macroetapas ?? taxonomia?.etapas?.map((e) => ({ etapa_id: e.id, nome: e.nome })) ?? []).map((etapa) => (
                                 <option key={etapa.etapa_id} value={String(etapa.etapa_id)}>
                                     {etapa.nome}
                                 </option>
@@ -500,11 +607,11 @@ export default function PainelAnaliticoObra({
                             disabled={gerandoPdf}
                             onClick={() => {
                                 const etapaNome =
-                                    etapaFiltro === "TODAS"
+                                    etapaFiltroEfetivo === "TODAS"
                                         ? "Todas as macroetapas"
-                                        : ((progresso?.macroetapas ?? []).find(
-                                              (e) => String(e.etapa_id) === etapaFiltro,
-                                          )?.nome ?? etapaFiltro);
+                                        : ((progressoAtivo?.macroetapas ?? []).find(
+                                              (e) => String(e.etapa_id) === etapaFiltroEfetivo,
+                                          )?.nome ?? etapaFiltroEfetivo);
                                 const contratoNome =
                                     contratoFiltro === "TODOS"
                                         ? "Todos os contratos"
@@ -513,9 +620,16 @@ export default function PainelAnaliticoObra({
                                 void baixarPdf(() =>
                                     buildPainelObraReport({
                                         empreendimento,
-                                        progresso: progresso
+                                        progresso: progressoAtivo
                                             ? {
-                                                  ...progresso,
+                                                  ...progressoAtivo,
+                                                  total: totalMarcos,
+                                                  concluidos: marcosConcluidos,
+                                                  percentual: pctFisico,
+                                                  percentual_fisico: pctFisicoRaw.toFixed(2),
+                                                  valor_medido: filtroEtapaAtivo
+                                                      ? valorMedidoMacroetapas.toFixed(2)
+                                                      : progressoAtivo.valor_medido,
                                                   macroetapas: macroetapasFiltradas,
                                               }
                                             : null,

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLoaderData, useRevalidator, useSearchParams } from "react-router-dom";
 
 import { FeedbackBanner } from "../../../../componentes/ui";
+import { PROGRESS_UPDATED_EVENT } from "../../../../componentes/ProgressOverview/ProgressOverview";
 import type { carregarDossieBoletim } from "../../../../features/contratos/contratos.loader";
 import {
     aprovarBoletimMedicao,
@@ -89,6 +90,7 @@ export default function DossieBoletimMedicao() {
         try {
             await acao();
             await revalidator.revalidate();
+            window.dispatchEvent(new Event(PROGRESS_UPDATED_EVENT));
             setSucesso(mensagemSucesso);
         } catch (err) {
             setErro(

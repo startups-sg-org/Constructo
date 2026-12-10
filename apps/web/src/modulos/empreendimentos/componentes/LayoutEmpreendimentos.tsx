@@ -3,10 +3,13 @@ import {
     Link,
     NavLink,
     Outlet,
+    useLocation,
     useMatch,
     useRouteLoaderData,
     useSearchParams,
 } from "react-router-dom";
+
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 
 import { carregarEmpreendimento } from "../../../features/empreendimentos/empreendimentos.loader";
 import {
@@ -86,6 +89,7 @@ export default function LayoutEmpreendimentos() {
         path: "/admin/empreendimentos/:empreendimentoId",
         end: true,
     });
+    const location = useLocation();
     const [searchParams] = useSearchParams();
     const isVisaoGeral = Boolean(matchVisaoGeral);
     const visaoParam = (searchParams.get("visao") ?? "obra").toLowerCase();
@@ -93,8 +97,15 @@ export default function LayoutEmpreendimentos() {
 
     const [vitrine, setVitrine] = useState<VitrineEmpreendimentoConfig | null>(null);
     const [evidencias, setEvidencias] = useState<Evidencia[]>([]);
+    const [versaoLayout, setVersaoLayout] = useState(0);
 
     const empreendimentoId = empreendimento?.id;
+
+    useEffect(() => {
+        const aoAtualizar = () => setVersaoLayout((v) => v + 1);
+        window.addEventListener(PROGRESS_UPDATED_EVENT, aoAtualizar);
+        return () => window.removeEventListener(PROGRESS_UPDATED_EVENT, aoAtualizar);
+    }, []);
 
     useEffect(() => {
         if (!empreendimentoId) return;
@@ -114,7 +125,7 @@ export default function LayoutEmpreendimentos() {
             .catch(() => undefined);
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [empreendimentoId, location.pathname, versaoLayout]);
 
     if (!empreendimento) return null;
 

@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import {
@@ -94,8 +94,6 @@ export default function ModalLancamentoFinanceiro({
     onFechar,
     onSalvo,
 }: ModalLancamentoFinanceiroProps) {
-    const [erroApi, setErroApi] = useState<string | null>(null);
-
     const form = useForm<LancamentoFormValores>({
         resolver: zodResolver(lancamentoFormSchema),
         defaultValues: {
@@ -111,12 +109,11 @@ export default function ModalLancamentoFinanceiro({
         },
     });
 
-    const statusAtual = form.watch("status");
-    const categoriaAtual = form.watch("categoria_dre");
+    const statusAtual = useWatch({ control: form.control, name: "status" });
+    const categoriaAtual = useWatch({ control: form.control, name: "categoria_dre" });
 
     useEffect(() => {
         if (!aberto) return;
-        setErroApi(null);
         if (lancamentoEmEdicao) {
             form.reset({
                 categoria_dre: lancamentoEmEdicao.categoria_dre,
@@ -145,7 +142,7 @@ export default function ModalLancamentoFinanceiro({
     }, [aberto, lancamentoEmEdicao, competenciaPadrao, form]);
 
     async function handleSubmit(valores: LancamentoFormValores) {
-        setErroApi(null);
+        form.clearErrors("root");
         const tipo = inferirTipoPorCategoria(valores.categoria_dre);
         const payload = {
             tipo,
@@ -173,11 +170,12 @@ export default function ModalLancamentoFinanceiro({
             await onSalvo();
             onFechar();
         } catch (err) {
-            setErroApi(
-                err instanceof ApiError && err.message
-                    ? err.message
-                    : "Não foi possível salvar o lançamento financeiro.",
-            );
+            form.setError("root", {
+                message:
+                    err instanceof ApiError && err.message
+                        ? err.message
+                        : "Não foi possível salvar o lançamento financeiro.",
+            });
         }
     }
 
@@ -220,7 +218,9 @@ export default function ModalLancamentoFinanceiro({
                 onSubmit={form.handleSubmit(handleSubmit)}
                 noValidate
             >
-                {erroApi && <FeedbackBanner variant="error" message={erroApi} />}
+                {form.formState.errors.root?.message && (
+                    <FeedbackBanner variant="error" message={form.formState.errors.root.message} />
+                )}
 
                 <Select
                     label="Categoria no DRE"
