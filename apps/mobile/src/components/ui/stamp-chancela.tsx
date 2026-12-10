@@ -13,6 +13,7 @@ export interface StampChancelaProps {
   dataHora?: string;
   coordenadasGps?: string;
   compact?: boolean;
+  tom?: { frente: string; fundo: string };
   style?: ViewStyle;
 }
 
@@ -24,22 +25,23 @@ export function StampChancela({
   dataHora = '03/NOV/2026 14:32',
   coordenadasGps = '-23.5874, -46.6812',
   compact = false,
+  tom,
   style,
 }: StampChancelaProps) {
   const isAprovado = status === 'HOMOLOGADO' || status === 'CONCLUIDO';
   const isPendente = status === 'PENDENTE';
 
-  const corTema = isAprovado
+  const corTema = tom?.frente ?? (isAprovado
     ? ConstructoColors.esmeralda
     : isPendente
       ? ConstructoColors.alerta
-      : ConstructoColors.erro;
+      : ConstructoColors.erro);
 
-  const corFundo = isAprovado
+  const corFundo = tom?.fundo ?? (isAprovado
     ? 'rgba(5, 150, 105, 0.08)'
     : isPendente
       ? 'rgba(217, 119, 6, 0.08)'
-      : 'rgba(220, 38, 38, 0.08)';
+      : 'rgba(220, 38, 38, 0.08)');
 
   const rotuloStatus = isAprovado
     ? 'LAUDO HOMOLOGADO'
@@ -76,19 +78,19 @@ export function StampChancela({
           <Text style={[styles.monoCode, { color: corTema }]}>{codigoArt}</Text>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, tom ? { backgroundColor: corTema, opacity: 0.15 } : null]} />
 
         <View style={styles.dadosGrid}>
           <View style={styles.dadoCol}>
             <Text style={styles.dadoLabel}>RESP. TÉCNICO</Text>
-            <Text style={styles.dadoValor} numberOfLines={1}>
+            <Text style={[styles.dadoValor, tom ? { color: corTema } : null]} numberOfLines={1}>
               {responsavelTecnico}
             </Text>
           </View>
 
           <View style={styles.dadoCol}>
             <Text style={styles.dadoLabel}>REGISTRO PROFISSIONAL</Text>
-            <Text style={styles.dadoValor} numberOfLines={1}>
+            <Text style={[styles.dadoValor, tom ? { color: corTema } : null]} numberOfLines={1}>
               {registroCrea}
             </Text>
           </View>

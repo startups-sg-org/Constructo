@@ -156,6 +156,26 @@ export function projetarEvidenciasParaFeed(
       imagemUrl: resolverUrlMidia(evidencia.arquivo_url),
       dataExibicao: formatarDataAmigavel(evidencia.capturado_em),
       timestampCaptura: isNaN(dataCaptura) ? Date.now() : dataCaptura,
+      grupoCaptura: Number.isFinite(dataCaptura)
+        ? JSON.stringify([
+            evidencia.empreendimento_id,
+            evidencia.marco_id,
+            evidencia.local_obra_id,
+            evidencia.capturado_por,
+            dataCaptura,
+            legendaOriginal,
+            evidencia.status_validacao || 'VALIDA',
+          ])
+        : undefined,
+      responsavel: evidencia.responsavel?.nome,
+      responsavelEmail: evidencia.responsavel?.email,
+      legendaCliente: evidencia.status_validacao === 'VALIDA' && marco?.status === 'CONCLUIDO'
+        ? marco.descricao_cliente?.trim() || undefined
+        : undefined,
+      itemProtocoloId: evidencia.item_protocolo_id,
+      motivoInvalidacao: evidencia.motivo_invalidacao,
+      validadoEm: evidencia.validado_em,
+      validadoPor: evidencia.validado_por_nome,
       legenda: legendaOriginal,
       autorNome: nomeResponsavel,
       autorCargo: 'Engenharia Residente',

@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Badge, Button, Card, Icon, Typography } from '../../components/ui';
-import { ConstructoColors, ConstructoRadius } from '../../constants/theme';
+import { BottomSheet, Button, Icon } from '../../components/ui';
+import { ConstructoColors } from '../../constants/theme';
 import { resolverUrlMidia } from '../feed/feed.adapter';
 
 export interface CameraSelectorProps {
   onFotoCapturada: (uri: string) => void;
-  nomeObra?: string;
+  demonstracao?: boolean;
+  disabled?: boolean;
 }
 
 const AMOSTRAS_VISTORIA_TECNICA = [
@@ -19,7 +20,8 @@ const AMOSTRAS_VISTORIA_TECNICA = [
   '/uploads/empreendimentos/1/evidencias/parque-das-aguas-10.jpeg',
 ];
 
-export function CameraSelector({ onFotoCapturada, nomeObra }: CameraSelectorProps) {
+export function CameraSelector({ onFotoCapturada, demonstracao = false, disabled = false }: CameraSelectorProps) {
+  const [escolherOrigem, setEscolherOrigem] = useState(false);
   const carregarDoAcervoTecnico = () => {
     const aleatoria = AMOSTRAS_VISTORIA_TECNICA[Math.floor(Math.random() * AMOSTRAS_VISTORIA_TECNICA.length)];
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -47,7 +49,7 @@ export function CameraSelector({ onFotoCapturada, nomeObra }: CameraSelectorProp
       if (status !== 'granted') {
         Alert.alert(
           'Permissão de Câmera',
-          'Ative o acesso à câmera nas configurações ou utilize o acervo técnico.'
+          'Ative o acesso à câmera nas configurações ou escolha uma foto da galeria.'
         );
         return;
       }
@@ -64,7 +66,7 @@ export function CameraSelector({ onFotoCapturada, nomeObra }: CameraSelectorProp
         onFotoCapturada(resultado.assets[0].uri);
       }
     } catch {
-      carregarDoAcervoTecnico();
+      Alert.alert('Não foi possível abrir a câmera', 'Tente novamente ou escolha uma foto da galeria.');
     }
   };
 
@@ -89,116 +91,46 @@ export function CameraSelector({ onFotoCapturada, nomeObra }: CameraSelectorProp
         onFotoCapturada(resultado.assets[0].uri);
       }
     } catch {
-      carregarDoAcervoTecnico();
+      Alert.alert('Não foi possível abrir a galeria', 'Tente novamente.');
     }
   };
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.headerRow}>
-        <View style={styles.iconBox}>
-          <Icon name="camera" size={20} color={ConstructoColors.primaria} />
+    <View style={styles.captura}>
+      <Button
+        label={Platform.OS === 'web' ? 'Registrar foto' : 'Tirar foto'}
+        iconName="camera"
+        size="lg"
+        disabled={disabled}
+        onPress={handleTirarFoto}
+        style={disabled ? styles.principal : [styles.principal, styles.ardosia]}
+      />
+      <Button label="Galeria" variant="secondary" size="lg"
+        icon={<Icon name="photo-library" size={18} color={ConstructoColors.textoArdosia} />}
+        textStyle={styles.textoGaleria} disabled={disabled}
+        onPress={demonstracao ? () => setEscolherOrigem(true) : handleEscolherGaleria} style={styles.galeria} />
+      <BottomSheet visible={escolherOrigem} title="Escolher foto" onClose={() => setEscolherOrigem(false)}>
+        <View style={styles.origens}>
+          <Button label="Fotos do dispositivo" iconName="photo-library" variant="secondary"
+            onPress={async () => {
+              setEscolherOrigem(false);
+              await handleEscolherGaleria();
+            }} />
+          <Button label="Usar foto de exemplo" variant="ghost" onPress={() => {
+            setEscolherOrigem(false);
+            carregarDoAcervoTecnico();
+          }} />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={styles.titleLine}>
-            <Typography variant="titleSmall" color="strong" numberOfLines={1} style={{ flexShrink: 1 }}>
-              Registro Técnico
-            </Typography>
-            <Badge label="Vistoria" variant="azul" size="sm" dot />
-          </View>
-          <Typography variant="caption" color="muted">
-            {nomeObra
-              ? `Capture e vincule evidências com geolocalização em ${nomeObra}`
-              : 'Capture a evidência física e homologue o avanço para auditoria e compradores'}
-          </Typography>
-        </View>
-      </View>
-
-      <View style={styles.botoesLinha}>
-        <Button
-          label="Fotografar Obra"
-          iconName="camera"
-          variant="primary"
-          size="lg"
-          onPress={handleTirarFoto}
-          style={styles.btnAcao}
-        />
-        <Button
-          label="Galeria"
-          iconName="photo-library"
-          variant="secondary"
-          size="lg"
-          onPress={handleEscolherGaleria}
-          style={styles.btnGaleria}
-        />
-      </View>
-
-      <View style={styles.acervoRow}>
-        <View style={styles.acervoInfo}>
-          <Icon name="archive" size={13} color={ConstructoColors.textoSuave} />
-          <Typography variant="caption" color="muted">
-            Acervo Técnico Local
-          </Typography>
-        </View>
-        <Button
-          label="Carregar Amostra da Obra"
-          iconName="bolt"
-          variant="ghost"
-          size="sm"
-          onPress={carregarDoAcervoTecnico}
-        />
-      </View>
-    </Card>
+      </BottomSheet>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 14,
-    backgroundColor: ConstructoColors.superficie,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: ConstructoRadius.field,
-    backgroundColor: ConstructoColors.primariaSuave,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: ConstructoColors.bordaFoco,
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  botoesLinha: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  btnAcao: {
-    flex: 1.4,
-  },
-  btnGaleria: {
-    flex: 1,
-  },
-  acervoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: ConstructoColors.bordaSutil,
-  },
-  acervoInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
+  captura: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  principal: { flexGrow: 1, minWidth: 145 },
+  ardosia: { backgroundColor: ConstructoColors.textoArdosia, borderColor: ConstructoColors.textoArdosia },
+  galeria: { paddingHorizontal: 13 },
+  textoGaleria: { color: ConstructoColors.textoArdosia },
+  origens: { gap: 8 },
 });

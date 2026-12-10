@@ -44,7 +44,9 @@ export type IconName =
   | 'info'
   | 'bolt'
   | 'sun'
-  | 'archive';
+  | 'archive'
+  | 'heart'
+  | 'comment';
 
 interface SymbolMapping {
   ios: string;
@@ -94,6 +96,8 @@ const ICON_MAP: Record<IconName, SymbolMapping> = {
   bolt: { ios: 'bolt.fill', android: 'bolt', glyph: '◆' },
   sun: { ios: 'sun.max.fill', android: 'wb_sunny', glyph: '☼' },
   archive: { ios: 'archivebox.fill', android: 'inventory_2', glyph: '▤' },
+  heart: { ios: 'heart', android: 'favorite_border', glyph: '♡' },
+  comment: { ios: 'bubble', android: 'chat_bubble_outline', glyph: '♧' },
 };
 
 export interface IconProps {

@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ConstructoColors } from '../constants/theme';
 import { useAuth } from '../context/auth-context';
-import { ConstructoLogo, Typography } from '../components/ui';
+import { Image } from 'expo-image';
 
 export default function IndexSplashGateway() {
   const router = useRouter();
@@ -23,18 +23,9 @@ export default function IndexSplashGateway() {
 
   return (
     <View style={styles.container}>
-      <ConstructoLogo
-        size="lg"
-        subtitle="PLATAFORMA DE ENGENHARIA & GESTÃO DE OBRAS"
-      />
-      <ActivityIndicator
-        size="small"
-        color={ConstructoColors.primaria}
-        style={{ marginTop: 18 }}
-      />
-      <Typography variant="caption" color="muted">
-        Sincronizando credenciais e ambiente operacional...
-      </Typography>
+      <Image source={require('../../assets/login/constructo-mark.svg')} style={{ width: 48, height: 56 }}
+        contentFit="contain" accessibilityLabel="Constructo" />
+      <ActivityIndicator size="small" color={ConstructoColors.textoArdosia} accessibilityLabel="Abrindo sua conta" />
     </View>
   );
 }
@@ -45,7 +36,7 @@ const styles = StyleSheet.create({
     backgroundColor: ConstructoColors.fundoPainel,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 20,
     padding: 24,
   },
 });

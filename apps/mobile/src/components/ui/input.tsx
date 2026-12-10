@@ -21,6 +21,8 @@ export interface InputProps extends TextInputProps {
   rightIcon?: IconName;
   onRightIconPress?: () => void;
   containerStyle?: StyleProp<ViewStyle>;
+  fieldStyle?: StyleProp<ViewStyle>;
+  focusColor?: string;
 }
 
 /**
@@ -37,6 +39,8 @@ export function Input({
   secureTextEntry,
   multiline,
   containerStyle,
+  fieldStyle,
+  focusColor = ConstructoColors.textoArdosia,
   style,
   onFocus,
   onBlur,
@@ -56,7 +60,11 @@ export function Input({
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? (
-        <Typography variant="label" color={error ? 'danger' : focado ? 'primary' : 'muted'}>
+        <Typography
+          variant="label"
+          color={error ? 'danger' : 'muted'}
+          style={focado && !error ? { color: focusColor } : undefined}
+        >
           {label}
         </Typography>
       ) : null}
@@ -65,7 +73,8 @@ export function Input({
         style={[
           styles.fieldWrapper,
           multiline ? styles.fieldMultiline : styles.fieldSingle,
-          focado ? styles.fieldFocused : null,
+          fieldStyle,
+          focado ? { borderColor: focusColor } : null,
           error ? styles.fieldError : null,
         ]}
       >
@@ -74,7 +83,7 @@ export function Input({
             <Icon
               name={leftIcon}
               size={16}
-              color={focado ? ConstructoColors.primaria : ConstructoColors.textoSuave}
+              color={focado ? focusColor : ConstructoColors.textoSuave}
             />
           </View>
         ) : null}
@@ -160,10 +169,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 10,
   },
-  fieldFocused: {
-    borderColor: ConstructoColors.primaria,
-    backgroundColor: ConstructoColors.superficie,
-  },
   fieldError: {
     borderColor: ConstructoColors.erro,
     backgroundColor: ConstructoColors.erroSuave,
@@ -178,7 +183,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: ConstructoColors.textoForte,
+    color: ConstructoColors.textoArdosia,
     paddingVertical: 10,
   },
   inputMultiline: {

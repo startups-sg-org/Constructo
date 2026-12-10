@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Switch,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import {
   Badge,
@@ -15,7 +16,6 @@ import {
   BottomTabBar,
   Button,
   Card,
-  ConstructoLogo,
   Icon,
   StampChancela,
   Typography,
@@ -32,10 +32,13 @@ import { PostagemFeedSocial } from '../types/feed';
 import { obrasService } from '../services/obras.service';
 import { evidenciasService } from '../services/evidencias.service';
 import { projetarEvidenciasParaFeed } from '../features/feed/feed.adapter';
-import { snapshotStore } from '../services/demo-seed';
+import { POSTS_FEED_DEMO } from '../features/feed/demo-feed-seed';
+import { snapshotStore, USUARIOS_DEMO_HOMOLOGADOS } from '../services/demo-seed';
+import { AvatarPerfil } from '../features/cliente/avatar-perfil';
+import { CronogramaObra } from '../features/cliente/cronograma-obra';
 import { FeedLista } from '../features/cliente/feed-lista';
 
-type AbaCliente = 'feed' | 'cronograma' | 'unidade';
+type AbaCliente = 'feed' | 'cronograma' | 'unidade' | 'perfil';
 
 const UNIDADES_COMPRADOR = [
   { id: '202', rotulo: 'Bloco A • Unidade 202', pavimento: '2º Pavimento', area: '78,40 m²' },
@@ -47,14 +50,19 @@ export default function ClienteScreen() {
   const { usuario, logout } = useAuth();
 
   const [abaAtiva, setAbaAtiva] = useState<AbaCliente>('feed');
+  const [etapaFeed, setEtapaFeed] = useState<number | null>(null);
   const [obra, setObra] = useState<Empreendimento | null>(null);
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [marcos, setMarcos] = useState<Marco[]>([]);
   const [progresso, setProgresso] = useState<ProgressoEmpreendimento | null>(null);
   const [postsFeed, setPostsFeed] = useState<PostagemFeedSocial[]>([]);
   const [carregando, setCarregando] = useState<boolean>(true);
+  const [cronogramaInicializado, setCronogramaInicializado] = useState(false);
+  const [erroFeed, setErroFeed] = useState(false);
+  const atualizando = useRef(false);
 
-  const [unidadeSelecionada, setUnidadeSelecionada] = useState(UNIDADES_COMPRADOR[0]);
+  const [selecaoUnidade, setSelecaoUnidade] = useState<{ conta: string; id: string } | null>(null);
+  const [senhaAberta, setSenhaAberta] = useState(false);
   const [modalUnidadeAberto, setModalUnidadeAberto] = useState(false);
   const [notifWhatsapp, setNotifWhatsapp] = useState(true);
   const [notifEmail, setNotifEmail] = useState(true);
@@ -62,45 +70,87 @@ export default function ClienteScreen() {
   const isGestorPreview =
     usuario?.papel === 'GESTOR' || usuario?.papel === 'ADMIN';
 
-  const carregarFeedCompleto = async () => {
+  const nomeUsuario = [usuario?.nome, usuario?.sobrenome].filter(Boolean).join(' ') || 'Minha conta';
+  const demonstracao = Boolean(usuario && Object.hasOwn(USUARIOS_DEMO_HOMOLOGADOS, usuario.email.toLowerCase()));
+  const unidadeDaConta = usuario?.unidade?.trim() || '';
+  const unidades = demonstracao ? UNIDADES_COMPRADOR : unidadeDaConta ? [{
+    id: unidadeDaConta, rotulo: unidadeDaConta, pavimento: '', area: '',
+  }] : [];
+  const idEscolhido = selecaoUnidade?.conta === usuario?.email ? selecaoUnidade?.id : undefined;
+  const unidadeSelecionada = unidades.find((unidade) => unidade.id === (idEscolhido ?? unidadeDaConta))
+    ?? unidades[0] ?? { id: '', rotulo: 'Nenhuma unidade vinculada', pavimento: '', area: '' };
+
+  const carregarFeedCompleto = useCallback(async () => {
+    if (atualizando.current) return;
+    atualizando.current = true;
+    setCarregando(true);
+    setErroFeed(false);
     try {
-      setCarregando(true);
       const listaObras = await obrasService.listarEmpreendimentos();
-      if (listaObras.length === 0) return;
+      if (listaObras.length === 0) {
+        if (demonstracao) {
+          const snap = await snapshotStore.obter();
+          const obraLocal = snap.empreendimentos[0] ?? null;
+          const progressoLocal = snap.progresso.empreendimento_id === obraLocal?.id ? snap.progresso : null;
+          const feedLocal = projetarEvidenciasParaFeed(
+            snap.evidencias.filter((evidencia) => evidencia.empreendimento_id == null
+              || evidencia.empreendimento_id === obraLocal?.id),
+            snap.etapas,
+            snap.marcos,
+            progressoLocal
+          );
+          setObra(obraLocal);
+          setEtapas(snap.etapas);
+          setMarcos(snap.marcos);
+          setProgresso(progressoLocal);
+          setPostsFeed(obraLocal?.id === 1 ? [...feedLocal, ...POSTS_FEED_DEMO] : feedLocal);
+        } else {
+          setObra(null);
+          setEtapas([]);
+          setMarcos([]);
+          setProgresso(null);
+          setPostsFeed([]);
+        }
+        return;
+      }
 
       const obraAtiva = listaObras[0];
-      setObra(obraAtiva);
-
       const [etapasData, evidencias, progressoData] = await Promise.all([
         obrasService.listarEtapas(obraAtiva.id),
-        evidenciasService.listarEvidencias(obraAtiva.id),
+        evidenciasService.listarEvidencias(obraAtiva.id, { aceitarListaVazia: true }),
         obrasService.obterProgresso(obraAtiva.id).catch(() => null),
       ]);
 
-      setEtapas(etapasData);
-      setProgresso(progressoData);
-
       const marcosPromises = etapasData.map((e) =>
-        obrasService.listarMarcos(obraAtiva.id, e.id).catch(() => [])
+        obrasService.listarMarcos(obraAtiva.id, e.id, { manterDadosDaFonte: true }).catch(() => [])
       );
       const marcosResultados = await Promise.all(marcosPromises);
       const todosMarcos = marcosResultados.flat();
-      setMarcos(todosMarcos);
-
+      const progressoDaObra = progressoData?.empreendimento_id === obraAtiva.id ? progressoData : null;
       const feedSocial = projetarEvidenciasParaFeed(
-        evidencias,
+        evidencias.filter((evidencia) => evidencia.empreendimento_id == null
+          || evidencia.empreendimento_id === obraAtiva.id),
         etapasData,
         todosMarcos,
-        progressoData
+        progressoDaObra
       );
 
-      setPostsFeed(feedSocial);
+      setObra(obraAtiva);
+      setEtapas(etapasData);
+      setMarcos(todosMarcos);
+      setProgresso(progressoDaObra);
+      setPostsFeed(demonstracao && obraAtiva.id === 1
+        ? [...feedSocial, ...POSTS_FEED_DEMO]
+        : feedSocial);
     } catch (erro) {
       console.warn('[ClienteScreen] Erro ao carregar feed social da obra:', erro);
+      setErroFeed(true);
     } finally {
+      atualizando.current = false;
+      setCronogramaInicializado(true);
       setCarregando(false);
     }
-  };
+  }, [demonstracao]);
 
   useEffect(() => {
     let ativo = true;
@@ -108,6 +158,10 @@ export default function ClienteScreen() {
     async function inicializarFeed() {
       // 1. Resposta imediata em 0ms a partir do snapshot local para não travar com skeletons
       try {
+        if (!demonstracao) {
+          if (ativo) await carregarFeedCompleto();
+          return;
+        }
         const snap = await snapshotStore.obter();
         if (!ativo) return;
         if (snap.empreendimentos.length > 0) {
@@ -115,26 +169,27 @@ export default function ClienteScreen() {
         }
         setEtapas(snap.etapas);
         setMarcos(snap.marcos);
-        setProgresso(snap.progresso);
+        const progressoLocal = snap.progresso.empreendimento_id === snap.empreendimentos[0]?.id
+          ? snap.progresso : null;
+        setProgresso(progressoLocal);
 
         const feedInstantaneo = projetarEvidenciasParaFeed(
-          snap.evidencias,
+          snap.evidencias.filter((evidencia) => evidencia.empreendimento_id == null
+            || evidencia.empreendimento_id === snap.empreendimentos[0]?.id),
           snap.etapas,
           snap.marcos,
-          snap.progresso
+          progressoLocal
         );
-        setPostsFeed(feedInstantaneo);
+        setPostsFeed(snap.empreendimentos[0]?.id === 1
+          ? [...feedInstantaneo, ...POSTS_FEED_DEMO]
+          : feedInstantaneo);
+        setCronogramaInicializado(true);
         setCarregando(false);
       } catch (err) {
         console.warn('[ClienteScreen] Erro no carregamento instantâneo:', err);
       }
 
-      // 2. Sincronização em background se conectado
-      try {
-        await carregarFeedCompleto();
-      } catch {
-        // Fallback offline já exibido
-      }
+      if (ativo) await carregarFeedCompleto();
     }
 
     inicializarFeed();
@@ -142,7 +197,21 @@ export default function ClienteScreen() {
     return () => {
       ativo = false;
     };
+  }, [carregarFeedCompleto]);
+
+  const voltarAoCronograma = useCallback(() => {
+    setEtapaFeed(null);
+    setAbaAtiva('cronograma');
   }, []);
+
+  useEffect(() => {
+    if (abaAtiva !== 'feed' || etapaFeed === null) return;
+    const inscricao = BackHandler.addEventListener('hardwareBackPress', () => {
+      voltarAoCronograma();
+      return true;
+    });
+    return () => inscricao.remove();
+  }, [abaAtiva, etapaFeed, voltarAoCronograma]);
 
   const handleLogout = async () => {
     await logout();
@@ -151,225 +220,52 @@ export default function ClienteScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* Banner de Modo Preview caso o usuário logado seja Gestor ou Admin */}
-      {isGestorPreview ? (
-        <View style={styles.previewBanner}>
-          <View style={styles.previewBannerLeft}>
-            <Icon name="eye" size={13} color="#FFFFFF" />
-            <Typography variant="caption" color="inverted" numberOfLines={1} style={{ flexShrink: 1 }}>
-              Modo Preview
-            </Typography>
-          </View>
-          <Button
-            label="Engenharia"
-            iconName="switch-role"
-            variant="secondary"
-            size="sm"
-            onPress={() => router.replace('/empresa')}
-          />
-        </View>
-      ) : null}
-
-      {/* Barra Superior Corporativa */}
       <View style={styles.topBar}>
-        <View style={styles.topLogoBox}>
-          <ConstructoLogo size="sm" showWordmark={false} />
-          <View style={styles.topTitleCol}>
-            <Typography variant="label" color="primary" numberOfLines={1}>
-              PROPRIETÁRIO
-            </Typography>
-            <Typography variant="titleSmall" color="strong" numberOfLines={1}>
-              {usuario?.nome || 'Cliente'}
-            </Typography>
-          </View>
-        </View>
-
-        <View style={styles.topActions}>
-          <Button
-            label={unidadeSelecionada.id ? `Unid. ${unidadeSelecionada.id}` : 'Unidade'}
-            iconName="home"
-            rightIconName="chevron-down"
-            variant="secondary"
-            size="sm"
-            onPress={() => setModalUnidadeAberto(true)}
-          />
-          <Pressable
-            onPress={handleLogout}
-            style={styles.logoutIconBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Encerrar sessão"
-          >
-            <Icon name="logout" size={16} color={ConstructoColors.textoSuave} />
-          </Pressable>
-        </View>
+        <Image source={require('../../assets/login/constructo-mark.svg')} style={styles.feedMark}
+          contentFit="contain" accessibilityLabel="Constructo" />
       </View>
 
-      {/* Conteúdo Dinâmico das 3 Abas */}
       <View style={{ flex: 1 }}>
         {abaAtiva === 'feed' ? (
           <FeedLista
             posts={postsFeed}
-            nomeObra={obra?.nome || 'Parque das Águas'}
-            enderecoObra={obra?.endereco}
-            unidadeCliente={unidadeSelecionada.rotulo}
+            conteudoDemo={demonstracao}
+            etapaInicialId={etapaFeed}
+            onVoltarCronograma={etapaFeed === null ? undefined : voltarAoCronograma}
+            conta={usuario?.email}
+            nomeUsuario={nomeUsuario}
+            obraId={obra?.id}
+            nomeObra={obra?.nome || 'Minha obra'}
             progressoGlobal={progresso}
             carregando={carregando}
+            erro={erroFeed}
             onRefresh={carregarFeedCompleto}
           />
         ) : null}
 
-        {abaAtiva === 'cronograma' ? (
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.tabScrollContent}
-          >
-            <Card style={styles.cronogramaHeroCard}>
-              <View style={styles.cronogramaHeaderRow}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Typography variant="label" color="primary">
-                    CRONOGRAMA FÍSICO DA OBRA
-                  </Typography>
-                  <Typography variant="titleLarge" color="strong">
-                    {obra?.nome || 'Parque das Águas'}
-                  </Typography>
-                  <Typography variant="caption" color="muted">
-                    Acompanhe a evolução detalhada de cada macroetapa e marco construtivo auditado pela engenharia.
-                  </Typography>
-                </View>
-                <Badge
-                  label={`${progresso?.percentual ?? 52}% concluído`}
-                  variant="primaria"
-                  size="md"
-                />
-              </View>
-            </Card>
-
-            {etapas.map((etapa, idx) => {
-              const progEtapa = (progresso?.etapas || []).find(
-                (p) => p.etapa_id === etapa.id
-              );
-              const perc = progEtapa?.percentual ?? 0;
-              const marcosDaEtapa = marcos.filter((m) => m.etapa_id === etapa.id);
-              const fotosDaEtapa = postsFeed.filter(
-                (p) => p.etapa.id === etapa.id || p.etapa.nome === etapa.nome
-              ).length;
-
-              return (
-                <Card key={etapa.id} style={styles.etapaCard}>
-                  <View style={styles.etapaTopRow}>
-                    <View style={styles.etapaOrderBadge}>
-                      <Typography variant="mono" color="primary">
-                        0{idx + 1}
-                      </Typography>
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Typography variant="titleMedium" color="strong">
-                        {etapa.nome}
-                      </Typography>
-                      <Typography variant="caption" color="muted">
-                        {etapa.descricao_cliente || etapa.descricao_tecnica}
-                      </Typography>
-                    </View>
-                    <Badge
-                      label={`${perc}%`}
-                      variant={
-                        perc >= 100
-                          ? 'sucesso'
-                          : perc > 0
-                            ? 'primariaSuave'
-                            : 'neutro'
-                      }
-                      size="md"
-                    />
-                  </View>
-
-                  <View style={styles.etapaProgressTrack}>
-                    <View
-                      style={[
-                        styles.etapaProgressFill,
-                        {
-                          width: `${Math.min(100, perc)}%`,
-                          backgroundColor:
-                            perc >= 100
-                              ? ConstructoColors.sucesso
-                              : ConstructoColors.primaria,
-                        },
-                      ]}
-                    />
-                  </View>
-
-                  {/* Lista de Marcos Construtivos da Etapa */}
-                  <View style={styles.marcosList}>
-                    {marcosDaEtapa.map((marco) => {
-                      const st = marco.status || (perc >= 100 ? 'CONCLUIDO' : perc > 0 ? 'EM_ANDAMENTO' : 'NAO_INICIADO');
-                      return (
-                        <View key={marco.id} style={styles.marcoRow}>
-                          <Icon
-                            name={
-                              st === 'CONCLUIDO'
-                                ? 'check-circle'
-                                : st === 'EM_ANDAMENTO'
-                                  ? 'clock'
-                                  : 'layers'
-                            }
-                            size={16}
-                            color={
-                              st === 'CONCLUIDO'
-                                ? ConstructoColors.sucesso
-                                : st === 'EM_ANDAMENTO'
-                                  ? ConstructoColors.destaque
-                                  : ConstructoColors.textoSuave
-                            }
-                          />
-                          <View style={{ flex: 1, gap: 1 }}>
-                            <Typography variant="bodyStrong" color="strong">
-                              {marco.nome}
-                            </Typography>
-                            {marco.descricao_cliente ? (
-                              <Typography variant="caption" color="muted">
-                                {marco.descricao_cliente}
-                              </Typography>
-                            ) : null}
-                          </View>
-                          <Badge
-                            label={
-                              st === 'CONCLUIDO'
-                                ? 'Concluído'
-                                : st === 'EM_ANDAMENTO'
-                                  ? 'Em Execução'
-                                  : 'Previsto'
-                            }
-                            variant={
-                              st === 'CONCLUIDO'
-                                ? 'sucesso'
-                                : st === 'EM_ANDAMENTO'
-                                  ? 'destaqueSuave'
-                                  : 'neutro'
-                            }
-                            size="sm"
-                          />
-                        </View>
-                      );
-                    })}
-                  </View>
-
-                  <View style={styles.etapaFooterRow}>
-                    <Typography variant="caption" color="muted">
-                      {fotosDaEtapa} evidência(s) fotográfica(s) publicada(s)
-                    </Typography>
-                    <Button
-                      label="Ver no Feed"
-                      iconName="feed"
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setAbaAtiva('feed')}
-                    />
-                  </View>
-                </Card>
-              );
-            })}
-          </ScrollView>
-        ) : null}
+        <View
+          style={[StyleSheet.absoluteFill, abaAtiva !== 'cronograma' ? styles.abaOculta : null]}
+          aria-hidden={abaAtiva !== 'cronograma'}
+          pointerEvents={abaAtiva === 'cronograma' ? 'auto' : 'none'}
+          importantForAccessibility={abaAtiva === 'cronograma' ? 'auto' : 'no-hide-descendants'}
+        >
+          <CronogramaObra
+            key={obra?.id ?? 'sem-obra'}
+            nomeObra={obra?.nome}
+            etapas={etapas}
+            marcos={marcos}
+            progresso={progresso}
+            posts={postsFeed}
+            carregando={carregando}
+            inicializado={cronogramaInicializado}
+            erro={erroFeed}
+            onRefresh={carregarFeedCompleto}
+            onVerFotos={(etapaId) => {
+              setEtapaFeed(etapaId);
+              setAbaAtiva('feed');
+            }}
+          />
+        </View>
 
         {abaAtiva === 'unidade' ? (
           <ScrollView
@@ -380,33 +276,38 @@ export default function ClienteScreen() {
             <Card style={styles.unidadeHeroCard}>
               <View style={styles.unidadeHeaderRow}>
                 <View style={styles.unidadeIconBox}>
-                  <Icon name="home" size={22} color={ConstructoColors.primaria} />
+                  <Icon name="home" size={22} color={ConstructoColors.textoArdosia} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Badge label="CONTRATO ATIVO & ADIMPLENTE" variant="sucesso" size="sm" dot />
-                  <Typography variant="titleLarge" color="strong">
+                  <Badge label="CONTRATO ATIVO & ADIMPLENTE" variant="neutro" size="sm" dot textStyle={styles.ardosia} />
+                  <Typography variant="titleLarge" style={styles.ardosia}>
                     {unidadeSelecionada.rotulo}
                   </Typography>
                   <Typography variant="caption" color="muted">
-                    {obra?.nome || 'Parque das Águas'} • {unidadeSelecionada.pavimento}
+                    {[obra?.nome || usuario?.empreendimento, unidadeSelecionada.pavimento].filter(Boolean).join(' · ')}
                   </Typography>
                 </View>
               </View>
+
+              {unidades.length > 1 ? (
+                <Button label="Trocar unidade" rightIconName="chevron-down" variant="secondary"
+                  textStyle={styles.ardosia} onPress={() => setModalUnidadeAberto(true)} />
+              ) : null}
 
               <View style={styles.specsGrid}>
                 <View style={styles.specBox}>
                   <Typography variant="label" color="muted">
                     ÁREA PRIVATIVA
                   </Typography>
-                  <Typography variant="titleSmall" color="strong" tabular>
-                    {unidadeSelecionada.area}
+                  <Typography variant="titleSmall" style={styles.ardosia} tabular>
+                    {unidadeSelecionada.area || 'Não informada'}
                   </Typography>
                 </View>
                 <View style={styles.specBox}>
                   <Typography variant="label" color="muted">
                     TIPOLOGIA
                   </Typography>
-                  <Typography variant="titleSmall" color="strong">
+                  <Typography variant="titleSmall" style={styles.ardosia}>
                     3 Quartos (1 Suíte)
                   </Typography>
                 </View>
@@ -414,7 +315,7 @@ export default function ClienteScreen() {
                   <Typography variant="label" color="muted">
                     GARAGEM
                   </Typography>
-                  <Typography variant="titleSmall" color="strong">
+                  <Typography variant="titleSmall" style={styles.ardosia}>
                     2 Vagas Cobertas
                   </Typography>
                 </View>
@@ -422,7 +323,7 @@ export default function ClienteScreen() {
                   <Typography variant="label" color="muted">
                     CHAVES PREVISTAS
                   </Typography>
-                  <Typography variant="titleSmall" color="primary">
+                  <Typography variant="titleSmall" style={styles.ardosia}>
                     Nov/2027
                   </Typography>
                 </View>
@@ -436,6 +337,7 @@ export default function ClienteScreen() {
               </Typography>
               <StampChancela
                 status="HOMOLOGADO"
+                tom={{ frente: ConstructoColors.textoArdosia, fundo: ConstructoColors.superficieSutil }}
                 codigoArt="ART-2026/0948120"
                 responsavelTecnico="Eng. Rafael Nogueira"
                 registroCrea="CREA-TO 506.912/D"
@@ -451,7 +353,7 @@ export default function ClienteScreen() {
               </Typography>
               <View style={styles.switchLine}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Typography variant="bodyStrong" color="strong">
+                  <Typography variant="bodyStrong" style={styles.ardosia}>
                     Notificações via WhatsApp
                   </Typography>
                   <Typography variant="caption" color="muted">
@@ -466,7 +368,7 @@ export default function ClienteScreen() {
                   }}
                   trackColor={{
                     false: ConstructoColors.borda,
-                    true: ConstructoColors.primaria,
+                    true: ConstructoColors.textoArdosia,
                   }}
                 />
               </View>
@@ -475,7 +377,7 @@ export default function ClienteScreen() {
 
               <View style={styles.switchLine}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Typography variant="bodyStrong" color="strong">
+                  <Typography variant="bodyStrong" style={styles.ardosia}>
                     Relatório Quinzenal por E-mail
                   </Typography>
                   <Typography variant="caption" color="muted">
@@ -490,23 +392,62 @@ export default function ClienteScreen() {
                   }}
                   trackColor={{
                     false: ConstructoColors.borda,
-                    true: ConstructoColors.primaria,
+                    true: ConstructoColors.textoArdosia,
                   }}
                 />
               </View>
             </Card>
           </ScrollView>
         ) : null}
+        {abaAtiva === 'perfil' ? (
+          <ScrollView contentContainerStyle={styles.tabScrollContent}>
+            <View style={styles.perfilCabecalho}>
+              <AvatarPerfil nome={nomeUsuario} email={usuario?.email} tamanho={64} />
+              <View style={styles.perfilInfo}>
+                <Typography variant="titleLarge" accessibilityRole="header" style={styles.ardosia}>
+                  {nomeUsuario}
+                </Typography>
+                {usuario?.email ? <Typography color="muted">{usuario.email}</Typography> : null}
+              </View>
+            </View>
+            {usuario ? (
+              <>
+                <Card elevated={false} style={styles.perfilDados}>
+                  <Typography variant="titleMedium" style={styles.ardosia}>Informações da conta</Typography>
+                  {[
+                    ['Telefone', usuario.telefone],
+                    ['Empreendimento', usuario.empreendimento],
+                    ['Unidade', usuario.unidade],
+                  ].map(([rotulo, valor]) => valor ? (
+                    <View key={rotulo} style={styles.perfilDado}>
+                      <Typography variant="caption" color="muted">{rotulo}</Typography>
+                      <Typography style={styles.ardosia}>{valor}</Typography>
+                    </View>
+                  ) : null)}
+                  <Button label="Senha" iconName="shield-check" rightIconName="chevron-right"
+                    variant="secondary" textStyle={styles.ardosia} onPress={() => setSenhaAberta(true)} />
+                </Card>
+                {isGestorPreview ? (
+                  <Button label="Voltar para Engenharia" iconName="switch-role" variant="secondary"
+                    onPress={() => router.replace('/empresa')} />
+                ) : null}
+                <Button label="Sair da conta" variant="danger" iconName="logout" onPress={handleLogout} />
+              </>
+            ) : (
+              <Button label="Entrar na conta" variant="secondary" onPress={() => router.replace('/login')} />
+            )}
+          </ScrollView>
+        ) : null}
       </View>
 
-      {/* Barra de Navegação Inferior (3 Abas do Cliente conforme Blueprint) */}
+
       <BottomTabBar<AbaCliente>
+        iconOnly
         tabs={[
           {
             value: 'feed',
             label: 'Feed da Obra',
             iconName: 'feed',
-            badgeCount: postsFeed.length,
           },
           {
             value: 'cronograma',
@@ -518,10 +459,24 @@ export default function ClienteScreen() {
             label: 'Meu Imóvel',
             iconName: 'home',
           },
+          {
+            value: 'perfil',
+            label: 'Perfil',
+            icon: <AvatarPerfil nome={nomeUsuario} email={usuario?.email} tamanho={26} />,
+          },
         ]}
         activeTab={abaAtiva}
-        onSelectTab={setAbaAtiva}
+        onSelectTab={(aba) => {
+          if (aba !== 'feed') setEtapaFeed(null);
+          setAbaAtiva(aba);
+        }}
       />
+
+      <BottomSheet visible={senhaAberta} onClose={() => setSenhaAberta(false)} title="Senha">
+        <Typography color="muted">
+          Para solicitar uma nova senha, fale com o responsável pela sua conta na construtora.
+        </Typography>
+      </BottomSheet>
 
       {/* Bottom Sheet Seletor de Unidade */}
       <BottomSheet
@@ -531,22 +486,21 @@ export default function ClienteScreen() {
         subtitle="Alternar entre seus imóveis vinculados no empreendimento"
       >
         <View style={{ gap: 10 }}>
-          {UNIDADES_COMPRADOR.map((unid) => {
+          {unidades.map((unid) => {
             const ativo = unid.id === unidadeSelecionada.id;
             return (
               <Card
                 key={unid.id}
-                selected={ativo}
                 onPress={() => {
-                  setUnidadeSelecionada(unid);
+                  if (usuario) setSelecaoUnidade({ conta: usuario.email, id: unid.id });
                   setModalUnidadeAberto(false);
                 }}
-                style={styles.unidadeOptionCard}
+                style={[styles.unidadeOptionCard, ativo ? styles.unidadeAtiva : null]}
               >
                 <Icon
                   name="home"
                   size={18}
-                  color={ativo ? ConstructoColors.primaria : ConstructoColors.textoSuave}
+                  color={ativo ? ConstructoColors.textoArdosia : ConstructoColors.textoSuave}
                 />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Typography variant="bodyStrong" color="strong">
@@ -557,7 +511,7 @@ export default function ClienteScreen() {
                   </Typography>
                 </View>
                 {ativo ? (
-                  <Badge label="Ativa" variant="primaria" size="sm" />
+                  <Icon name="check" size={18} color={ConstructoColors.textoArdosia} />
                 ) : null}
               </Card>
             );
@@ -573,121 +527,26 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: ConstructoColors.fundoPainel,
   },
-  previewBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: ConstructoColors.primariaHover,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  previewBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: ConstructoColors.borda,
     backgroundColor: ConstructoColors.superficie,
-    gap: 8,
   },
-  topLogoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    minWidth: 0,
-    marginRight: 6,
-  },
-  topTitleCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  logoutIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: ConstructoRadius.button,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    backgroundColor: ConstructoColors.superficieSutil,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  feedMark: { width: 20, height: 24 },
+  ardosia: { color: ConstructoColors.textoArdosia },
+  perfilCabecalho: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
+  perfilInfo: { flex: 1, minWidth: 0, gap: 4 },
+  perfilDados: { gap: 12 },
+  perfilDado: { gap: 3 },
+  unidadeAtiva: { borderColor: ConstructoColors.textoArdosia },
   tabScrollContent: {
     padding: 16,
     paddingBottom: 32,
     gap: 14,
   },
-  cronogramaHeroCard: {
-    gap: 10,
-  },
-  cronogramaHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  etapaCard: {
-    gap: 12,
-  },
-  etapaTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  etapaOrderBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: ConstructoRadius.field,
-    backgroundColor: ConstructoColors.primariaSuave,
-    borderWidth: 1,
-    borderColor: ConstructoColors.bordaFoco,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  etapaProgressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: ConstructoColors.borda,
-    overflow: 'hidden',
-  },
-  etapaProgressFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  marcosList: {
-    gap: 8,
-    paddingTop: 4,
-  },
-  marcoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: ConstructoColors.superficieSutil,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    borderRadius: ConstructoRadius.field,
-    padding: 10,
-  },
-  etapaFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: ConstructoColors.borda,
-  },
+  abaOculta: { opacity: 0 },
   unidadeHeroCard: {
     gap: 16,
   },
@@ -700,9 +559,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: ConstructoRadius.card,
-    backgroundColor: ConstructoColors.primariaSuave,
+    backgroundColor: ConstructoColors.superficieSutil,
     borderWidth: 1,
-    borderColor: ConstructoColors.bordaFoco,
+    borderColor: ConstructoColors.borda,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -720,24 +579,6 @@ const styles = StyleSheet.create({
     borderRadius: ConstructoRadius.field,
     padding: 12,
     gap: 4,
-  },
-  engCard: {
-    gap: 10,
-  },
-  engRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  engAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: ConstructoRadius.field,
-    backgroundColor: ConstructoColors.primariaSuave,
-    borderWidth: 1,
-    borderColor: ConstructoColors.bordaFoco,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   notifCard: {
     gap: 12,

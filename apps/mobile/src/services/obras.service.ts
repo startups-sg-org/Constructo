@@ -165,11 +165,16 @@ export const obrasService = {
   /**
    * Lista os marcos de uma etapa específica.
    */
-  async listarMarcos(empreendimentoId: number, etapaId: number): Promise<Marco[]> {
+  async listarMarcos(
+    empreendimentoId: number,
+    etapaId: number,
+    opcoes?: { manterDadosDaFonte?: boolean }
+  ): Promise<Marco[]> {
     try {
       const marcos = await apiRequest<Marco[]>(
         `/empreendimentos/${empreendimentoId}/taxonomia/etapas/${etapaId}/marcos`
       );
+      if (opcoes?.manterDadosDaFonte && Array.isArray(marcos)) return marcos;
       if (marcos && marcos.length > 0) {
         return marcos.map((m) => ({
           ...m,

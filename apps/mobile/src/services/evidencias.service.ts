@@ -107,7 +107,7 @@ export const evidenciasService = {
    */
   async listarEvidencias(
     empreendimentoId: number,
-    filtros?: { localObraId?: number; marcoId?: number; dataInicio?: string; dataFim?: string }
+    filtros?: { localObraId?: number; marcoId?: number; dataInicio?: string; dataFim?: string; aceitarListaVazia?: boolean }
   ): Promise<EvidenciaBackend[]> {
     try {
       const params = new URLSearchParams();
@@ -120,6 +120,7 @@ export const evidenciasService = {
       const lista = await apiRequest<EvidenciaBackend[]>(
         `/empreendimentos/${empreendimentoId}/evidencias${query}`
       );
+      if (filtros?.aceitarListaVazia && lista?.length === 0) return [];
       if (lista && lista.length > 0) {
         const snap = await snapshotStore.obter();
         const mapaLocal = new Map(snap.evidencias.map((e) => [e.id, e]));

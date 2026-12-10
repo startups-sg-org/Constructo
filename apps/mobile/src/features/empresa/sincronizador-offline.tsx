@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Badge, Button, Card, Icon, Typography } from '../../components/ui';
+import { Button, Card, Icon, Typography } from '../../components/ui';
 import { ConstructoColors, ConstructoRadius } from '../../constants/theme';
 import { offlineService } from '../../services/offline.service';
 
@@ -12,6 +12,7 @@ export interface SincronizadorOfflineProps {
 export function SincronizadorOffline({ onSincronizacaoConcluida }: SincronizadorOfflineProps) {
   const [pendentes, setPendentes] = useState<number>(0);
   const [sincronizando, setSincronizando] = useState<boolean>(false);
+  const [falhou, setFalhou] = useState(false);
 
   const carregarPendentes = async () => {
     const itens = await offlineService.listarPendentes();
@@ -26,16 +27,20 @@ export function SincronizadorOffline({ onSincronizacaoConcluida }: Sincronizador
 
   const handleSincronizar = async () => {
     setSincronizando(true);
+    setFalhou(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
       const resultado = await offlineService.sincronizar();
       await carregarPendentes();
+      setFalhou(resultado.falhas > 0);
 
       if (resultado.enviados > 0) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         onSincronizacaoConcluida?.();
       }
+    } catch {
+      setFalhou(true);
     } finally {
       setSincronizando(false);
     }
@@ -50,23 +55,18 @@ export function SincronizadorOffline({ onSincronizacaoConcluida }: Sincronizador
           <Icon name="wifi-off" size={18} color={ConstructoColors.destaque} />
         </View>
         <View style={styles.textoContainer}>
-          <View style={styles.badgeLinha}>
-            <Badge
-              label={`${pendentes} evidência(s) na fila offline`}
-              variant="destaque"
-              size="sm"
-              dot
-            />
-          </View>
-          <Typography variant="caption" color="default">
-            Registros armazenados com segurança no dispositivo aguardando sincronização.
+          <Typography variant="bodyStrong">
+            {pendentes === 1 ? '1 foto aguardando envio' : `${pendentes} fotos aguardando envio`}
+          </Typography>
+          <Typography variant="caption" color="muted">
+            {falhou ? 'O envio falhou. Tente novamente quando a conexão voltar.' : 'Fila offline'}
           </Typography>
         </View>
 
         <Button
           label={sincronizando ? 'Enviando' : 'Sincronizar'}
           iconName="sync"
-          variant="destaque"
+          variant="secondary"
           size="sm"
           loading={sincronizando}
           onPress={handleSincronizar}
@@ -101,8 +101,5 @@ const styles = StyleSheet.create({
   textoContainer: {
     flex: 1,
     gap: 3,
-  },
-  badgeLinha: {
-    flexDirection: 'row',
   },
 });

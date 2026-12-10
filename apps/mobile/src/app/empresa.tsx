@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -17,10 +17,10 @@ import {
   BottomTabBar,
   Button,
   Card,
-  ConstructoLogo,
   Icon,
   Input,
   SegmentedControl,
+  SkeletonLoader,
   Typography,
 } from '../components/ui';
 import { ConstructoColors, ConstructoRadius } from '../constants/theme';
@@ -45,24 +45,45 @@ import { UsuarioSessao } from '../types/auth';
 import { obrasService } from '../services/obras.service';
 import { evidenciasService } from '../services/evidencias.service';
 import { authService } from '../services/auth.service';
-import { achatarLocaisHierarquia, PROTOCOLOS_SEED, snapshotStore } from '../services/demo-seed';
+import { achatarLocaisHierarquia, PROTOCOLOS_SEED, snapshotStore, USUARIOS_DEMO_HOMOLOGADOS } from '../services/demo-seed';
 import { API_BASE_URL } from '../services/api';
 import { resolverUrlMidia } from '../features/feed/feed.adapter';
 import { CameraSelector } from '../features/empresa/camera-selector';
 import { SubmissaoRapidaModal } from '../features/empresa/submissao-rapida';
 import { SincronizadorOffline } from '../features/empresa/sincronizador-offline';
 import { InspetorEvidenciaSheet } from '../features/empresa/inspetor-evidencia-sheet';
+import { fotoDemo } from '../features/cliente/foto-demo';
 import { ImageLightbox } from '../features/cliente/image-lightbox';
 import { ContratosSheet } from '../features/empresa/contratos-sheet';
 
 type AbaEmpresa = 'canteiro' | 'cronograma' | 'estrutura' | 'contratos';
 type FiltroStatusEvidencia = 'TODAS' | StatusValidacaoEvidencia;
 
+const ARDOSIA = ConstructoColors.textoArdosia;
+const ESTADOS_EVIDENCIA = {
+  PENDENTE: { rotulo: 'Em auditoria', cor: ConstructoColors.ouro },
+  VALIDA: { rotulo: 'Aprovada', cor: ConstructoColors.textoSuave },
+  INVALIDA: { rotulo: 'Reprovada', cor: ConstructoColors.erro },
+};
+const FILTROS_VALIDACAO: { id: FiltroStatusEvidencia; label: string }[] = [
+  { id: 'TODAS', label: 'Todas' },
+  { id: 'PENDENTE', label: 'Em auditoria' },
+  { id: 'VALIDA', label: 'Aprovadas' },
+  { id: 'INVALIDA', label: 'Reprovadas' },
+];
+const STATUS_OBRA = {
+  PLANEJADO: 'Planejada',
+  EM_ANDAMENTO: 'Em andamento',
+  CONCLUIDO: 'Concluída',
+  INATIVO: 'Inativa',
+};
+
 export default function EmpresaScreen() {
   const router = useRouter();
   const { usuario, logout } = useAuth();
 
   const [abaAtiva, setAbaAtiva] = useState<AbaEmpresa>('canteiro');
+  const [etapasAbertas, setEtapasAbertas] = useState<ReadonlySet<number>>(() => new Set());
   const [empreendimentos, setEmpreendimentos] = useState<Empreendimento[]>([]);
   const [obraSelecionada, setObraSelecionada] = useState<Empreendimento | null>(null);
   const [progresso, setProgresso] = useState<ProgressoEmpreendimento | null>(null);
@@ -76,10 +97,14 @@ export default function EmpresaScreen() {
   const [equipeUsuarios, setEquipeUsuarios] = useState<UsuarioSessao[]>([]);
 
   const [carregando, setCarregando] = useState<boolean>(true);
+  const [dadosObraId, setDadosObraId] = useState<number | null>(null);
+  const [erroCanteiro, setErroCanteiro] = useState(false);
+  const revisaoObra = useRef(0);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [toastMensagem, setToastMensagem] = useState<string | null>(null);
 
   // Filtros de Evidências (Aba Canteiro)
+  const [filtrosEvidenciaAbertos, setFiltrosEvidenciaAbertos] = useState(false);
   const [buscaEvidencia, setBuscaEvidencia] = useState<string>('');
   const [filtroValidacao, setFiltroValidacao] = useState<FiltroStatusEvidencia>('TODAS');
   const [filtroEtapaId, setFiltroEtapaId] = useState<number | null>(null);
@@ -133,6 +158,8 @@ export default function EmpresaScreen() {
   }, []);
 
   const carregarDadosObra = useCallback(async (empreendimentoId: number) => {
+    const revisao = ++revisaoObra.current;
+    setErroCanteiro(false);
     try {
       const [
         progressoData,
@@ -154,7 +181,12 @@ export default function EmpresaScreen() {
         authService.listarUsuarios(),
       ]);
 
-      setProgresso(progressoData);
+      const marcosResultados = await Promise.all(
+        etapasData.map((etapa) => obrasService.listarMarcos(empreendimentoId, etapa.id).catch(() => []))
+      );
+      if (revisao !== revisaoObra.current) return;
+
+      setProgresso(progressoData.empreendimento_id === empreendimentoId ? progressoData : null);
       setEtapas(etapasData);
       setLocais(locaisData);
       setEstruturaFisica(estruturaData);
@@ -162,18 +194,13 @@ export default function EmpresaScreen() {
       setProtocolos(protocolosData);
       setContratos(contratosData);
       setEquipeUsuarios(usuariosData);
-
-      if (etapasData.length > 0) {
-        setEtapaPaiNovoMarcoId((atual) => atual ?? etapasData[0].id);
-        const marcosPromises = etapasData.map((e) =>
-          obrasService.listarMarcos(empreendimentoId, e.id).catch(() => [])
-        );
-        const marcosResultados = await Promise.all(marcosPromises);
-        setMarcos(marcosResultados.flat());
-      } else {
-        setMarcos([]);
-      }
+      setMarcos(marcosResultados.flat());
+      setEtapaPaiNovoMarcoId((atual) =>
+        etapasData.some((etapa) => etapa.id === atual) ? atual : etapasData[0]?.id ?? null
+      );
+      setDadosObraId(empreendimentoId);
     } catch (erro) {
+      if (revisao === revisaoObra.current) setErroCanteiro(true);
       console.warn('[EmpresaScreen] Erro ao carregar dados da obra:', erro);
     }
   }, []);
@@ -187,6 +214,7 @@ export default function EmpresaScreen() {
         const snap = await snapshotStore.obter();
         if (snap.empreendimentos.length > 0) {
           const primeira = snap.empreendimentos[0];
+          setDadosObraId(primeira.id);
           setEmpreendimentos(snap.empreendimentos);
           setObraSelecionada(primeira);
           setProgresso(snap.progresso);
@@ -215,6 +243,7 @@ export default function EmpresaScreen() {
           await carregarDadosObra(primeira.id);
         }
       } catch (erro) {
+        if (ativo) setErroCanteiro(true);
         console.warn('[EmpresaScreen] Erro ao listar empreendimentos:', erro);
       } finally {
         if (ativo) setCarregando(false);
@@ -230,10 +259,24 @@ export default function EmpresaScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    if (obraSelecionada) {
-      await carregarDadosObra(obraSelecionada.id);
+    try {
+      if (obraSelecionada) {
+        await carregarDadosObra(obraSelecionada.id);
+      } else {
+        setErroCanteiro(false);
+        const lista = await obrasService.listarEmpreendimentos();
+        setEmpreendimentos(lista);
+        const primeira = lista[0];
+        if (primeira) {
+          setObraSelecionada(primeira);
+          await carregarDadosObra(primeira.id);
+        }
+      }
+    } catch {
+      setErroCanteiro(true);
+    } finally {
+      setRefreshing(false);
     }
-    setRefreshing(false);
   };
 
   const handleFotoCapturada = (
@@ -270,53 +313,41 @@ export default function EmpresaScreen() {
   const obterStatusEvidencia = (ev: EvidenciaBackend): StatusValidacaoEvidencia =>
     ev.status_validacao || 'PENDENTE';
 
-  // KPIs Calculados
-  const kpis = useMemo(() => {
-    const avancoGlobal = Math.round(progresso?.percentual ?? 34);
-    const marcosConcluidos = marcos.filter((m) => m.status === 'CONCLUIDO').length;
-    const evidenciasValidas = evidencias.filter(
-      (e) => obterStatusEvidencia(e) === 'VALIDA'
-    ).length;
-    const evidenciasPendentes = evidencias.filter(
-      (e) => obterStatusEvidencia(e) === 'PENDENTE'
-    ).length;
-    return {
-      avancoGlobal,
-      marcosConcluidos,
-      totalMarcos: marcos.length,
-      evidenciasValidas,
-      evidenciasPendentes,
-    };
-  }, [progresso, marcos, evidencias]);
+  const dadosDaObraAtiva = obraSelecionada !== null && dadosObraId === obraSelecionada.id;
+  const demonstracao = Boolean(usuario
+    && Object.hasOwn(USUARIOS_DEMO_HOMOLOGADOS, usuario.email.toLowerCase()));
+  const evidenciasDaObra = useMemo(() => {
+    if (!dadosDaObraAtiva) return [];
+    return evidencias.filter((evidencia) => evidencia.empreendimento_id == null
+      || evidencia.empreendimento_id === obraSelecionada?.id);
+  }, [dadosDaObraAtiva, evidencias, obraSelecionada?.id]);
 
-  // Evidências Filtradas
+  const avancoGlobal = dadosDaObraAtiva && progresso?.empreendimento_id === obraSelecionada?.id
+    && typeof progresso.percentual === 'number' && Number.isFinite(progresso.percentual)
+    && progresso.percentual >= 0 && progresso.percentual <= 100 ? progresso.percentual : null;
+  const pendentes = evidenciasDaObra.filter((item) => obterStatusEvidencia(item) === 'PENDENTE').length;
+  const aprovadas = evidenciasDaObra.filter((item) => obterStatusEvidencia(item) === 'VALIDA').length;
+  const filtrosAtivos = Boolean(buscaEvidencia.trim()) || filtroValidacao !== 'TODAS' || filtroEtapaId !== null;
+  const marcosConcluidos = marcos.filter((marco) => marco.status === 'CONCLUIDO').length;
+
+  function limparFiltrosEvidencia() {
+    setBuscaEvidencia('');
+    setFiltroValidacao('TODAS');
+    setFiltroEtapaId(null);
+  }
+
   const evidenciasFiltradas = useMemo(() => {
-    return evidencias.filter((ev) => {
-      if (filtroValidacao !== 'TODAS' && obterStatusEvidencia(ev) !== filtroValidacao) {
-        return false;
-      }
-      if (filtroEtapaId !== null) {
-        const marcoDaEv = marcos.find((m) => m.id === ev.marco_id);
-        if (!marcoDaEv || marcoDaEv.etapa_id !== filtroEtapaId) {
-          return false;
-        }
-      }
-      if (buscaEvidencia.trim().length > 0) {
-        const termo = buscaEvidencia.trim().toLowerCase();
-        const desc = (ev.descricao_tecnica || '').toLowerCase();
-        const local = (ev.local_obra?.nome || '').toLowerCase();
-        const marco = (ev.marco?.nome || '').toLowerCase();
-        const resp = (ev.responsavel?.nome || '').toLowerCase();
-        return (
-          desc.includes(termo) ||
-          local.includes(termo) ||
-          marco.includes(termo) ||
-          resp.includes(termo)
-        );
-      }
-      return true;
+    const termo = buscaEvidencia.trim().toLocaleLowerCase('pt-BR');
+    const marcosPorId = new Map(marcos.map((marco) => [marco.id, marco]));
+    const candidatas = evidenciasDaObra.filter((ev) => {
+      if (filtroValidacao !== 'TODAS' && obterStatusEvidencia(ev) !== filtroValidacao) return false;
+      if (filtroEtapaId !== null && marcosPorId.get(ev.marco_id)?.etapa_id !== filtroEtapaId) return false;
+      return !termo || [ev.descricao_tecnica, ev.local_obra?.nome, ev.marco?.nome, ev.responsavel?.nome]
+        .some((valor) => valor?.toLocaleLowerCase('pt-BR').includes(termo));
     });
-  }, [evidencias, filtroValidacao, filtroEtapaId, buscaEvidencia, marcos]);
+    return candidatas.sort((a, b) => (Date.parse(b.capturado_em) || 0) - (Date.parse(a.capturado_em) || 0)
+      || b.id - a.id);
+  }, [evidenciasDaObra, filtroValidacao, filtroEtapaId, buscaEvidencia, marcos]);
 
   const indiceEvidenciaInspecionada = useMemo(() => {
     if (evidenciaInspecionadaId === null) return -1;
@@ -501,16 +532,6 @@ export default function EmpresaScreen() {
     exibirToast(`Contrato ${contrato.numero_contrato} marcado como ${novoStatus}.`);
   };
 
-  const renderBadgeValidacao = (status?: StatusValidacaoEvidencia) => {
-    if (status === 'VALIDA') {
-      return <Badge label="Válida" variant="sucesso" size="sm" iconName="shield-check" />;
-    }
-    if (status === 'INVALIDA') {
-      return <Badge label="Reprovada" variant="erro" size="sm" iconName="close" />;
-    }
-    return <Badge label="Em Auditoria" variant="destaqueSuave" size="sm" iconName="clock" />;
-  };
-
   const renderNoHierarquia = (no: LocalHierarquia, nivel = 0) => {
     // Contagem agregada: o local e todos os descendentes (Bloco > Pavimento > Unidade)
     const idsSubarvore = new Set<number>();
@@ -538,7 +559,7 @@ export default function EmpresaScreen() {
         entering={FadeInDown.delay(Math.min(nivel, 4) * 35).duration(200)}
         style={[
           styles.noHierarquiaContainer,
-          nivel > 0 && { marginLeft: nivel * 16 },
+          nivel > 0 && { marginLeft: 8 },
         ]}
       >
         <View
@@ -619,7 +640,7 @@ export default function EmpresaScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Fotografar ${no.nome}`}
               >
-                <Icon name="camera" size={15} color={ConstructoColors.primaria} />
+                <Icon name="camera" size={15} color={ARDOSIA} />
               </Pressable>
             </View>
           </View>
@@ -639,13 +660,11 @@ export default function EmpresaScreen() {
       {/* Top Bar Corporativa */}
       <View style={styles.topHeader}>
         <View style={styles.topHeaderLeft}>
-          <ConstructoLogo size="sm" showWordmark={false} />
+          <Image source={require('../../assets/login/constructo-mark.svg')} style={styles.marcaCanteiro}
+            contentFit="contain" accessibilityLabel="Constructo" />
           <View style={styles.topHeaderTitleCol}>
-            <Typography variant="label" color="primary" numberOfLines={1}>
-              ENGENHARIA DE CAMPO
-            </Typography>
-            <Typography variant="titleSmall" color="strong" numberOfLines={1}>
-              {usuario?.nome || 'Eng. Carlos Andrade'}
+            <Typography variant="titleSmall" numberOfLines={1} style={styles.ardosia}>
+              {abaAtiva === 'canteiro' ? 'Canteiro' : usuario?.nome || 'Equipe de obra'}
             </Typography>
           </View>
         </View>
@@ -669,76 +688,27 @@ export default function EmpresaScreen() {
         </View>
       </View>
 
-      {/* Seletor de Empreendimento Ativo */}
-      <View style={styles.obraSelectorBar}>
-        <Pressable
+      {abaAtiva !== 'canteiro' ? <View style={styles.obraSelectorBar}>
+        <Card padding={10} elevated={false} style={styles.obraSelectorPill}
+          accessibilityLabel={obraSelecionada ? `Trocar obra, ${obraSelecionada.nome}` : 'Selecionar obra'}
           onPress={() => {
             setModoCriarObra(false);
             setSheetObrasAberto(true);
-          }}
-          style={styles.obraSelectorPill}
-        >
-          <View style={styles.obraSelectorInfo}>
-            <Icon name="building" size={16} color={ConstructoColors.primaria} />
-            <View style={styles.flex1}>
-              <Typography variant="bodyStrong" color="strong" numberOfLines={1}>
-                {obraSelecionada?.nome || 'Carregando empreendimento...'}
-              </Typography>
-              <Typography variant="caption" color="muted" numberOfLines={1}>
-                {obraSelecionada?.endereco || 'Canteiro central'} • Status:{' '}
-                {obraSelecionada?.status || 'EM_ANDAMENTO'}
-              </Typography>
-            </View>
-          </View>
-          <View style={styles.trocarObraChip}>
-            <Typography variant="caption" color="primary">
-              Trocar ({empreendimentos.length})
+          }}>
+          <Icon name="building" size={18} color={ARDOSIA} />
+          <View style={styles.flex1}>
+            <Typography variant="bodyStrong" numberOfLines={1} style={styles.ardosia}>
+              {obraSelecionada?.nome || (carregando ? 'Carregando obra…' : 'Selecionar obra')}
             </Typography>
-            <Icon name="chevron-down" size={14} color={ConstructoColors.primaria} />
+            {obraSelecionada ? (
+              <Typography variant="caption" color="muted" numberOfLines={1}>
+                {[STATUS_OBRA[obraSelecionada.status], obraSelecionada.endereco].filter(Boolean).join(' · ')}
+              </Typography>
+            ) : null}
           </View>
-        </Pressable>
-        <Pressable
-          onPress={() => setSheetContratosAberto(true)}
-          style={[styles.trocarObraChip, { marginLeft: 8 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir contratos e medições"
-        >
-          <Icon name="contract" size={14} color={ConstructoColors.primaria} />
-          <Typography variant="caption" color="primary">
-            Contratos
-          </Typography>
-        </Pressable>
-      </View>
-
-      {/* Régua Técnica de Canteiro & Condições Operacionais */}
-      <View style={styles.siteStatusTicker}>
-        <View style={styles.siteTickerItem}>
-          <View style={[styles.tickerPill, { backgroundColor: '#FEF3C7' }]}>
-            <Icon name="sun" size={11} color="#D97706" />
-          </View>
-          <Typography variant="mono" color="strong" style={styles.siteTickerText}>
-            28°C • CÉU CLARO
-          </Typography>
-        </View>
-        <View style={styles.siteTickerDot} />
-        <View style={styles.siteTickerItem}>
-          <View style={[styles.tickerPill, { backgroundColor: '#D1FAE5' }]}>
-            <Icon name="shield-check" size={11} color="#059669" />
-          </View>
-          <Typography variant="mono" color="strong" style={styles.siteTickerText}>
-            SLUMP TEST OK
-          </Typography>
-        </View>
-        <View style={styles.siteTickerDot} />
-        <View style={styles.siteTickerItem}>
-          <View style={[styles.tickerPill, { backgroundColor: '#E0F2FE' }]}>
-            <Icon name="contract" size={11} color="#0284C7" />
-          </View>
-          <Typography variant="mono" color="strong" style={styles.siteTickerText}>
-            ART-2026 ATIVA
-          </Typography>
-        </View>
-      </View>
+          <Icon name="chevron-down" size={16} color={ARDOSIA} />
+        </Card>
+      </View> : null}
 
       {/* Toast Flutuante */}
       {toastMensagem ? (
@@ -752,353 +722,253 @@ export default function EmpresaScreen() {
 
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, abaAtiva === 'canteiro' ? styles.canteiroConteudo : null]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={ConstructoColors.primaria}
+            tintColor={ARDOSIA}
+            colors={[ARDOSIA]}
           />
         }
       >
-        {/* Banner Offline */}
-        <SincronizadorOffline
-          onSincronizacaoConcluida={() => {
-            if (obraSelecionada) carregarDadosObra(obraSelecionada.id);
-          }}
-        />
-
-        {/* =========================================================
-            ABA 1: CANTEIRO & AUDITORIA DE EVIDÊNCIAS
-           ========================================================= */}
         {abaAtiva === 'canteiro' ? (
-          <View style={styles.abaContainer}>
-            {/* Grid de 4 KPIs Executivos com Acentos Cromáticos */}
-            <View style={styles.kpiGrid}>
-              <Card style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: '#059669' }]}>
-                <View style={styles.kpiTopRow}>
-                  <Typography variant="label" color="muted">
-                    AVANÇO FÍSICO
-                  </Typography>
-                  <View style={[styles.kpiIconBox, { backgroundColor: '#D1FAE5' }]}>
-                    <Icon name="chart" size={14} color="#059669" />
-                  </View>
-                </View>
-                <Typography variant="titleLarge" tabular style={{ color: '#059669', fontWeight: '800' }}>
-                  {kpis.avancoGlobal}%
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Meta mensal em dia
-                </Typography>
-              </Card>
-
-              <Card style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: '#0284C7' }]}>
-                <View style={styles.kpiTopRow}>
-                  <Typography variant="label" color="muted">
-                    MARCOS
-                  </Typography>
-                  <View style={[styles.kpiIconBox, { backgroundColor: '#E0F2FE' }]}>
-                    <Icon name="check-circle" size={14} color="#0284C7" />
-                  </View>
-                </View>
-                <Typography variant="titleLarge" tabular style={{ color: '#0284C7', fontWeight: '800' }}>
-                  {kpis.marcosConcluidos}/{kpis.totalMarcos}
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Etapas homologadas
-                </Typography>
-              </Card>
-
-              <Card style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: '#7C3AED' }]}>
-                <View style={styles.kpiTopRow}>
-                  <Typography variant="label" color="muted">
-                    APROVADAS
-                  </Typography>
-                  <View style={[styles.kpiIconBox, { backgroundColor: '#EDE9FE' }]}>
-                    <Icon name="shield-check" size={14} color="#7C3AED" />
-                  </View>
-                </View>
-                <Typography variant="titleLarge" tabular style={{ color: '#7C3AED', fontWeight: '800' }}>
-                  {kpis.evidenciasValidas}
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Laudos no feed
-                </Typography>
-              </Card>
-
-              <Card style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: '#EA580C' }]}>
-                <View style={styles.kpiTopRow}>
-                  <Typography variant="label" color="muted">
-                    EM AUDITORIA
-                  </Typography>
-                  <View style={[styles.kpiIconBox, { backgroundColor: '#FFEDD5' }]}>
-                    <Icon name="clock" size={14} color="#EA580C" />
-                  </View>
-                </View>
-                <Typography variant="titleLarge" tabular style={{ color: '#EA580C', fontWeight: '800' }}>
-                  {kpis.evidenciasPendentes}
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Aguardando validação
-                </Typography>
-              </Card>
-            </View>
-
-            {/* Captura Hero em 3 Cliques */}
-            <CameraSelector onFotoCapturada={(uri) => handleFotoCapturada(uri)} />
-
-            {/* Cabeçalho + Filtros da Galeria de Evidências */}
-            <View style={styles.secaoHeader}>
+          <View style={styles.canteiro}>
+            <Card padding={0} elevated={false} style={styles.canteiroObra}
+              accessibilityLabel={obraSelecionada ? `Trocar obra, ${obraSelecionada.nome}` : 'Selecionar obra'}
+              onPress={() => {
+                setModoCriarObra(false);
+                setSheetObrasAberto(true);
+              }}>
               <View style={styles.flex1}>
-                <Typography variant="titleMedium" color="strong">
-                  Central de Evidências & Qualidade
+                <Typography variant="display" accessibilityRole="header" style={styles.nomeCanteiro}>
+                  {obraSelecionada?.nome ?? (carregando ? 'Carregando obra…' : 'Selecionar obra')}
                 </Typography>
-                <Typography variant="caption" color="muted">
-                  Toque em qualquer registro para inspecionar, editar ou homologar
-                </Typography>
-              </View>
-              <Badge
-                label={`${evidenciasFiltradas.length} registros`}
-                variant="neutro"
-                size="sm"
-              />
-            </View>
-
-            <Input
-              placeholder="Buscar por laudo, local, marco ou engenheiro..."
-              value={buscaEvidencia}
-              onChangeText={setBuscaEvidencia}
-              leftIcon="search"
-              rightIcon={buscaEvidencia ? 'close' : undefined}
-              onRightIconPress={() => setBuscaEvidencia('')}
-            />
-
-            {/* Filtro por Status de Validação */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filtrosRow}
-            >
-              {(
-                [
-                  { id: 'TODAS', label: `Todas (${evidencias.length})` },
-                  {
-                    id: 'PENDENTE',
-                    label: `Pendentes (${evidencias.filter((e) => obterStatusEvidencia(e) === 'PENDENTE').length})`,
-                  },
-                  {
-                    id: 'VALIDA',
-                    label: `Válidas (${evidencias.filter((e) => obterStatusEvidencia(e) === 'VALIDA').length})`,
-                  },
-                  {
-                    id: 'INVALIDA',
-                    label: `Reprovadas (${evidencias.filter((e) => obterStatusEvidencia(e) === 'INVALIDA').length})`,
-                  },
-                ] as { id: FiltroStatusEvidencia; label: string }[]
-              ).map((item) => {
-                const ativo = filtroValidacao === item.id;
-                const corChipAtivo =
-                  item.id === 'VALIDA'
-                    ? { bg: '#059669', border: '#059669' }
-                    : item.id === 'PENDENTE'
-                      ? { bg: '#EA580C', border: '#EA580C' }
-                      : item.id === 'INVALIDA'
-                        ? { bg: '#DC2626', border: '#DC2626' }
-                        : { bg: '#236557', border: '#236557' };
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setFiltroValidacao(item.id);
-                    }}
-                    style={[
-                      styles.chipFiltro,
-                      ativo && { backgroundColor: corChipAtivo.bg, borderColor: corChipAtivo.border },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      color={ativo ? 'inverted' : 'strong'}
-                    >
-                      {item.label}
-                    </Typography>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Filtro por Etapa */}
-            {etapas.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filtrosRow}
-              >
-                <Pressable
-                  onPress={() => setFiltroEtapaId(null)}
-                  style={[
-                    styles.chipEtapa,
-                    filtroEtapaId === null && styles.chipEtapaAtivo,
-                  ]}
-                >
-                  <Typography
-                    variant="caption"
-                    color={filtroEtapaId === null ? 'primary' : 'muted'}
-                  >
-                    Todas as Etapas
+                {obraSelecionada ? (
+                  <Typography variant="body" color="muted" numberOfLines={2}>
+                    {obraSelecionada.endereco || STATUS_OBRA[obraSelecionada.status]}
                   </Typography>
-                </Pressable>
-                {etapas.map((et) => {
-                  const ativo = filtroEtapaId === et.id;
-                  return (
-                    <Pressable
-                      key={et.id}
-                      onPress={() => setFiltroEtapaId(ativo ? null : et.id)}
-                      style={[styles.chipEtapa, ativo && styles.chipEtapaAtivo]}
-                    >
-                      <Typography
-                        variant="caption"
-                        color={ativo ? 'primary' : 'muted'}
-                      >
-                        {et.nome}
-                      </Typography>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+                ) : null}
+              </View>
+              <Icon name="chevron-down" size={17} color={ARDOSIA} />
+            </Card>
+            <CameraSelector onFotoCapturada={handleFotoCapturada} demonstracao={demonstracao}
+              disabled={!dadosDaObraAtiva} />
+
+            <SincronizadorOffline onSincronizacaoConcluida={() => {
+              if (obraSelecionada) void carregarDadosObra(obraSelecionada.id);
+            }} />
+
+            {erroCanteiro ? (
+              <View style={styles.avisoCanteiro} accessibilityLiveRegion="polite">
+                <Typography color="muted">Não foi possível atualizar o canteiro.</Typography>
+                <Button label="Tentar novamente" variant="secondary" onPress={handleRefresh} disabled={refreshing} />
+              </View>
             ) : null}
 
-            {/* Lista de Evidências */}
-            {evidenciasFiltradas.length === 0 && !carregando ? (
-              <Card style={styles.emptyCard}>
-                <Icon name="photo-library" size={28} color={ConstructoColors.textoSuave} />
-                <Typography variant="bodyStrong" color="strong">
-                  Nenhuma evidência encontrada para este filtro
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Ajuste os filtros acima ou capture uma nova foto de campo.
-                </Typography>
+            {!dadosDaObraAtiva && !erroCanteiro && (carregando || obraSelecionada) ? (
+              <Card elevated={false} style={styles.resumoCanteiro}
+                accessibilityLabel="Carregando dados do canteiro">
+                <SkeletonLoader width={112} height={17} />
+                <SkeletonLoader width={62} height={32} />
+                <SkeletonLoader height={8} />
               </Card>
-            ) : (
-              <View style={styles.listaEvidencias}>
-                {evidenciasFiltradas.map((item, index) => {
-                  const statusItem = obterStatusEvidencia(item);
-                  const corTrilho =
-                    statusItem === 'VALIDA'
-                      ? ConstructoColors.sucesso
-                      : statusItem === 'INVALIDA'
-                        ? ConstructoColors.erro
-                        : ConstructoColors.destaque;
+            ) : null}
 
-                  return (
-                    <Animated.View
-                      key={item.id}
-                      entering={FadeInDown.delay(Math.min(index, 8) * 45)
-                        .duration(200)}
-                    >
-                      <Card
-                        style={styles.cardEvidenciaItem}
-                        padding={0}
-                        onPress={() => setEvidenciaInspecionadaId(item.id)}
-                      >
-                        <View style={[styles.trilhoStatus, { backgroundColor: corTrilho }]} />
-                        <View style={styles.cardEvidenciaConteudo}>
-                          <Image
-                            source={{ uri: resolverUrlMidia(item.arquivo_url) }}
-                            style={styles.thumbEvidencia}
-                            contentFit="cover"
-                            transition={150}
-                          />
-                          <View style={styles.evidenciaItemBody}>
-                            <View style={styles.evidenciaItemTop}>
-                              <Typography variant="mono" color="muted">
-                                EV-{String(item.id).padStart(4, '0')}
-                              </Typography>
-                              {renderBadgeValidacao(statusItem)}
-                            </View>
-
-                            <Typography
-                              variant="bodyStrong"
-                              color="strong"
-                              numberOfLines={2}
-                            >
-                              {item.descricao_tecnica || 'Registro técnico de campo'}
-                            </Typography>
-
-                            <View style={styles.evidenciaMetaRow}>
-                              <View style={styles.metaInline}>
-                                <Icon
-                                  name="location"
-                                  size={12}
-                                  color={ConstructoColors.primaria}
-                                />
-                                <Typography
-                                  variant="caption"
-                                  color="primary"
-                                  numberOfLines={1}
-                                >
-                                  {item.local_obra?.nome || `Local #${item.local_obra_id}`}
-                                </Typography>
-                              </View>
-                              <Typography variant="caption" color="muted" tabular>
-                                • {new Date(item.capturado_em).toLocaleDateString('pt-BR')}
-                              </Typography>
-                            </View>
-
-                            {statusItem === 'PENDENTE' ? (
-                              <View style={styles.acaoRapidaLinha}>
-                                <Button
-                                  label="Homologar"
-                                  variant="primary"
-                                  size="sm"
-                                  iconName="check"
-                                  onPress={() =>
-                                    handleValidarEvidencia(item.id, 'VALIDA')
-                                  }
-                                />
-                                <Button
-                                  label="Inspecionar"
-                                  variant="ghost"
-                                  size="sm"
-                                  onPress={() => setEvidenciaInspecionadaId(item.id)}
-                                />
-                              </View>
-                            ) : null}
-                          </View>
+            {dadosDaObraAtiva ? (
+              <>
+                <Card elevated={false} style={[styles.resumoCanteiro, styles.medicaoCanteiro]}>
+                  <View style={styles.medicaoCabecalho}>
+                    <Typography variant="titleMedium" style={styles.ardosia}>Avanço da obra</Typography>
+                    {avancoGlobal === null ? (
+                      <Typography variant="caption" color="muted">Indisponível</Typography>
+                    ) : (
+                      <Typography variant="display" tabular style={styles.percentualCanteiro}>
+                        {avancoGlobal}%
+                      </Typography>
+                    )}
+                  </View>
+                  {avancoGlobal !== null ? (
+                    <View accessibilityRole="progressbar" accessibilityLabel="Avanço da obra"
+                      accessibilityValue={{ min: 0, max: 100, now: avancoGlobal }}>
+                      <View style={styles.trilhaCanteiro}>
+                        <View style={[styles.barraCanteiro, { width: `${avancoGlobal}%` }]} />
+                        <View style={styles.incrementosCanteiro} pointerEvents="none" aria-hidden>
+                          {[0, 1, 2].map((indice) => <View key={indice} style={styles.incrementoCanteiro} />)}
+                          <View style={styles.flex1} />
                         </View>
-                      </Card>
-                    </Animated.View>
-                  );
-                })}
-              </View>
-            )}
+                      </View>
+                    </View>
+                  ) : null}
+                  <View style={styles.resumoSecundario}>
+                    <Typography variant="caption" color="muted">
+                      {marcos.length ? `${marcosConcluidos} de ${marcos.length} marcos concluídos` : 'Marcos indisponíveis'}
+                    </Typography>
+                    <Typography variant="caption" color="muted">
+                      {aprovadas} {aprovadas === 1 ? 'evidência aprovada' : 'evidências aprovadas'}
+                    </Typography>
+                  </View>
+                </Card>
+
+                <Card elevated={false} padding={0} style={styles.filaCanteiro}
+                  accessibilityLabel={`Em auditoria, ${pendentes} ${pendentes === 1 ? 'registro' : 'registros'}`}
+                  onPress={() => {
+                    limparFiltrosEvidencia();
+                    setFiltroValidacao('PENDENTE');
+                  }}>
+                  <View style={styles.linhaAuditoria}>
+                    <View style={[styles.pontoStatus, {
+                      backgroundColor: pendentes ? ConstructoColors.ouro : ConstructoColors.bordaFoco,
+                    }]} />
+                    <Typography variant="bodyStrong" style={styles.ardosia}>Em auditoria</Typography>
+                  </View>
+                  <Typography variant="bodyStrong" tabular style={[styles.ardosia, styles.totalAuditoria]}>
+                    {pendentes}
+                  </Typography>
+                  <Icon name="chevron-right" size={16} color={ConstructoColors.textoSuave} />
+                </Card>
+
+                <View style={styles.tituloEvidencias}>
+                  <Typography variant="titleLarge" style={styles.ardosia}>Evidências</Typography>
+                  <Button label={filtrosAtivos ? 'Filtros ativos' : 'Filtros'} iconName="filter"
+                    variant="ghost" size="sm" textStyle={styles.ardosia}
+                    onPress={() => setFiltrosEvidenciaAbertos(true)} />
+                </View>
+                {filtrosAtivos ? (
+                  <View style={styles.linhaResumo}>
+                    <Typography variant="caption" color="muted" style={styles.flex1}>
+                      {filtroValidacao === 'TODAS' ? 'Resultados filtrados'
+                        : FILTROS_VALIDACAO.find((filtro) => filtro.id === filtroValidacao)?.label}
+                    </Typography>
+                    <Button label="Limpar filtros" variant="ghost" size="sm" textStyle={styles.ardosia}
+                      onPress={limparFiltrosEvidencia} />
+                  </View>
+                ) : null}
+
+                {evidenciasFiltradas.length ? (
+                  <View style={styles.listaEvidencias}>
+                    {evidenciasFiltradas.map((item) => {
+                      const status = obterStatusEvidencia(item);
+                      const url = resolverUrlMidia(item.arquivo_url);
+                      const data = Date.parse(item.capturado_em);
+                      const fonteDemo = fotoDemo({ evidenciaId: item.id, timestampCaptura: data, imagemUrl: url });
+                      return (
+                        <View key={item.id} style={styles.registro}>
+                          <Card padding={0} elevated={false} style={styles.cardEvidenciaItem}
+                            accessibilityLabel={`Inspecionar evidência ${item.id}`}
+                            onPress={() => setEvidenciaInspecionadaId(item.id)}>
+                            <View style={styles.thumbEvidencia}>
+                              <Icon name="photo-library" size={20} color={ConstructoColors.textoSuave} />
+                              {url ? (
+                                <Image source={fonteDemo ?? { uri: url }} style={StyleSheet.absoluteFill}
+                                  contentFit="cover" accessible={false} />
+                              ) : null}
+                            </View>
+                            <View style={styles.evidenciaItemBody}>
+                              <Typography variant="bodyStrong" numberOfLines={2} style={styles.ardosia}>
+                                {item.marco?.nome || item.descricao_tecnica || `Evidência #${item.id}`}
+                              </Typography>
+                              <Typography variant="caption" color="muted" numberOfLines={2}>
+                                {item.local_obra?.nome ?? `Local #${item.local_obra_id}`}
+                              </Typography>
+                              <View style={styles.linhaEstadoEvidencia}>
+                                <Typography variant="caption" style={{ color: ESTADOS_EVIDENCIA[status].cor }}>
+                                  {ESTADOS_EVIDENCIA[status].rotulo}
+                                </Typography>
+                                {Number.isFinite(data) ? (
+                                  <Typography variant="caption" color="muted">
+                                    {new Date(data).toLocaleDateString('pt-BR')}
+                                  </Typography>
+                                ) : null}
+                              </View>
+                            </View>
+                            <Icon name="chevron-right" size={16} color={ConstructoColors.textoSuave} />
+                          </Card>
+                          {status === 'PENDENTE' ? (
+                            <Button label="Homologar" variant="ghost" size="sm" iconName="check"
+                              textStyle={styles.ardosia} style={styles.acaoRapida}
+                              onPress={() => handleValidarEvidencia(item.id, 'VALIDA')} />
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Typography color="muted">
+                    {filtrosAtivos ? 'Nenhuma evidência para os filtros selecionados.' : 'Nenhuma evidência registrada.'}
+                  </Typography>
+                )}
+              </>
+            ) : !carregando && !obraSelecionada ? (
+              <Typography color="muted">Selecione uma obra para registrar e consultar evidências.</Typography>
+            ) : null}
           </View>
-        ) : null}
+        ) : (
+          <SincronizadorOffline onSincronizacaoConcluida={() => {
+            if (obraSelecionada) void carregarDadosObra(obraSelecionada.id);
+          }} />
+        )}
 
         {/* =========================================================
             ABA 2: CRONOGRAMA FÍSICO & MARCOS DE ENGENHARIA
            ========================================================= */}
         {abaAtiva === 'cronograma' ? (
           <View style={styles.abaContainer}>
-            <View style={styles.secaoHeader}>
+            <View style={styles.cronogramaCabecalho}>
               <View style={styles.flex1}>
-                <Typography variant="titleMedium" color="strong">
-                  Cronograma Físico & Marcos
+                <Typography variant="display" accessibilityRole="header" style={styles.ardosia}>
+                Cronograma
                 </Typography>
-                <Typography variant="caption" color="muted">
-                  Gerencie etapas, aprove marcos e consulte protocolos técnicos
-                </Typography>
+                <Typography variant="caption" color="muted">Etapas e marcos da obra</Typography>
               </View>
               <Button
-                label="Novo Item"
-                variant="primary"
+                label="Novo item"
+                accessibilityLabel="Adicionar etapa ou marco ao cronograma"
+                variant="secondary"
                 size="sm"
                 iconName="plus"
+                textStyle={styles.ardosia}
                 onPress={() => setSheetCronogramaAberto(true)}
               />
             </View>
+
+            {etapas.length > 0 ? (
+              <Card elevated={false} style={styles.resumoCronograma}>
+                <View style={styles.resumoGeralTopo}>
+                  <View>
+                    <Typography variant="caption" color="muted">AVANÇO GERAL</Typography>
+                    <Typography variant="titleSmall" style={styles.ardosia}>
+                      {etapas.length} {etapas.length === 1 ? 'etapa' : 'etapas'}
+                    </Typography>
+                  </View>
+                  <Typography variant="display" tabular style={styles.totalCronograma}>
+                    {avancoGlobal !== null ? `${Math.round(avancoGlobal)}%` : '—'}
+                  </Typography>
+                </View>
+                {avancoGlobal !== null ? (
+                  <View style={styles.trilhaGeral} accessibilityRole="progressbar"
+                    accessibilityLabel="Avanço geral da obra"
+                    accessibilityValue={{ min: 0, max: 100, now: avancoGlobal }}>
+                    <View style={[styles.avancoGeral, { width: `${avancoGlobal}%` }]} />
+                  </View>
+                ) : null}
+                <View style={styles.estatisticasMarcos}>
+                  {[
+                    { label: 'Concluídos', quantidade: marcos.filter((marco) => marco.status === 'CONCLUIDO').length, cor: ConstructoColors.sucesso },
+                    { label: 'Em curso', quantidade: marcos.filter((marco) => marco.status === 'EM_ANDAMENTO').length, cor: ConstructoColors.azulTecnico },
+                    { label: 'Pendentes', quantidade: marcos.filter((marco) => marco.status === 'NAO_INICIADO').length, cor: ConstructoColors.ouro },
+                  ].map((item) => (
+                    <View key={item.label} style={styles.estatisticaMarco}>
+                      <Typography variant="titleMedium" tabular style={{ color: item.cor }}>
+                        {item.quantidade}
+                      </Typography>
+                      <Typography variant="caption" color="muted">{item.label}</Typography>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
 
             {etapas.map((etapa, etapaIndex) => {
               const marcosDaEtapa = marcos.filter((m) => m.etapa_id === etapa.id);
@@ -1113,56 +983,68 @@ export default function EmpresaScreen() {
                     : 0)
               );
 
+              const percentualEtapa = Math.min(100, Math.max(0, percEtapa));
+              const etapaAberta = etapasAbertas.has(etapa.id);
+              const estadoEtapa = percentualEtapa >= 100
+                ? { label: 'Concluída', cor: ConstructoColors.sucesso, badge: 'sucesso' as const }
+                : percentualEtapa > 0
+                  ? { label: 'Em execução', cor: ConstructoColors.azulTecnico, badge: 'azul' as const }
+                  : { label: 'Planejada', cor: ConstructoColors.textoSuave, badge: 'neutro' as const };
               return (
-                <Animated.View key={etapa.id} entering={FadeInDown.delay(Math.min(etapaIndex, 6) * 45).duration(200)}>
-                <Card style={styles.etapaCard}>
-                  <View style={styles.etapaHeader}>
-                    <View style={styles.flex1}>
-                      <View style={styles.etapaBadgesRow}>
-                        <Badge
-                          label={`Etapa ${etapa.ordem}`}
-                          variant="primariaSuave"
-                          size="sm"
-                        />
-                        <Badge
-                          label={`${concluidos}/${marcosDaEtapa.length} marcos`}
-                          variant="neutro"
-                          size="sm"
-                        />
+                <Animated.View key={etapa.id} entering={FadeInDown.delay(Math.min(etapaIndex, 6) * 45).duration(200)}
+                  style={styles.etapaCard}>
+                  <Card padding={0} elevated={false} expanded={etapaAberta}
+                    accessibilityLabel={`Etapa ${etapa.ordem}, ${etapa.nome}, ${estadoEtapa.label}, ${percEtapa}%, ${etapaAberta ? 'recolher' : 'ver marcos'}`}
+                    style={styles.cabecalhoEtapaPressionavel}
+                    onPress={() => setEtapasAbertas((abertas) => {
+                      const novas = new Set(abertas);
+                      if (novas.has(etapa.id)) novas.delete(etapa.id);
+                      else novas.add(etapa.id);
+                      return novas;
+                    })}>
+                    <View style={styles.etapaHeader}>
+                      <View style={styles.etapaIdentificacao}>
+                        <View style={[styles.numeroEtapa, { backgroundColor: etapaAberta ? '#E8F1FE' : ConstructoColors.superficieSutil }]}>
+                          <Typography variant="caption" tabular style={[styles.numeroEtapaTexto, { color: etapaAberta ? ConstructoColors.azulTecnico : ConstructoColors.textoSuave }]}>
+                            {String(etapa.ordem).padStart(2, '0')}
+                          </Typography>
+                        </View>
+                        <View style={styles.etapaTituloLinha}>
+                          <Typography variant="titleMedium" numberOfLines={2} style={styles.ardosia}>
+                            {etapa.nome}
+                          </Typography>
+                          <Typography variant="caption" style={{ color: estadoEtapa.cor }}>
+                            {estadoEtapa.label}
+                          </Typography>
+                        </View>
                       </View>
-                      <Typography variant="titleSmall" color="strong">
-                        {etapa.nome}
-                      </Typography>
-                      {etapa.descricao_tecnica ? (
-                        <Typography variant="caption" color="muted">
-                          {etapa.descricao_tecnica}
+                      <View style={styles.etapaProgressoColuna}>
+                        <Typography variant="titleMedium" tabular style={[styles.percentualEtapa, { color: estadoEtapa.cor }]}>
+                          {percEtapa}%
                         </Typography>
-                      ) : null}
+                        <Icon name={etapaAberta ? 'chevron-down' : 'chevron-right'} size={17}
+                          color={ConstructoColors.textoSuave} />
+                      </View>
                     </View>
-                    <Typography variant="titleMedium" color="primary" tabular>
-                      {percEtapa}%
-                    </Typography>
-                  </View>
+                    <View style={styles.resumoEtapaLinha}>
+                      <View style={styles.trilhaCronograma} accessibilityRole="progressbar"
+                        accessibilityLabel={`Avanço de ${etapa.nome}`}
+                        accessibilityValue={{ min: 0, max: 100, now: percentualEtapa }}>
+                        <View style={[styles.avancoCronograma, { width: `${percentualEtapa}%`, backgroundColor: estadoEtapa.cor }]} />
+                      </View>
+                      <Typography variant="caption" color="muted">
+                        {marcosDaEtapa.length ? `${concluidos}/${marcosDaEtapa.length}` : '—'}
+                      </Typography>
+                    </View>
+                  </Card>
 
-                  <View style={styles.barraTrilha}>
-                    <View
-                      style={[
-                        styles.barraPreenchimento,
-                        {
-                          width: `${Math.min(100, Math.max(0, percEtapa))}%`,
-                          backgroundColor:
-                            percEtapa >= 100
-                              ? '#059669'
-                              : percEtapa > 40
-                                ? '#0284C7'
-                                : '#D97706',
-                        },
-                      ]}
-                    />
-                  </View>
-
-                  {/* Lista de Marcos da Etapa */}
-                  <View style={styles.listaMarcosEtapa}>
+                  {etapaAberta ? (
+                  <View style={[styles.listaMarcosEtapa, { borderLeftColor: estadoEtapa.cor }]}>
+                    {etapa.descricao_tecnica ? (
+                      <Typography variant="caption" color="muted" style={styles.descricaoEtapa}>
+                        {etapa.descricao_tecnica}
+                      </Typography>
+                    ) : null}
                     {marcosDaEtapa.map((marco) => {
                       const qtdFotosMarco = evidencias.filter(
                         (e) => e.marco_id === marco.id
@@ -1171,50 +1053,42 @@ export default function EmpresaScreen() {
                         (p) => p.marco_id === marco.id
                       );
 
+                      const estadoMarco = marco.status === 'CONCLUIDO'
+                        ? { rotulo: 'Concluído', cor: ConstructoColors.sucesso, icone: 'check-circle' as const, badge: 'sucesso' as const }
+                        : marco.status === 'EM_ANDAMENTO'
+                          ? { rotulo: 'Em execução', cor: ConstructoColors.azulTecnico, icone: 'clock' as const, badge: 'azul' as const }
+                          : { rotulo: 'Não iniciado', cor: ConstructoColors.ouro, icone: 'layers' as const, badge: 'destaqueSuave' as const };
                       return (
-                        <View key={marco.id} style={styles.marcoRowCard}>
+                        <View key={marco.id} style={styles.marcoRowCard}
+                          accessibilityLabel={`${marco.nome}, ${estadoMarco.rotulo}, ${qtdFotosMarco} ${qtdFotosMarco === 1 ? 'foto' : 'fotos'}`}>
                           <View style={styles.marcoRowTop}>
                             <View style={styles.flex1}>
-                              <Typography variant="bodyStrong" color="strong">
+                              <Typography variant="bodyStrong" numberOfLines={2} style={styles.ardosia}>
                                 {marco.nome}
                               </Typography>
-                              <Typography variant="caption" color="muted">
-                                Ordem #{marco.ordem} • {qtdFotosMarco} evidência(s)
-                              </Typography>
+                              <View style={styles.estadoMarcoLinha}>
+                                <Icon name={estadoMarco.icone} size={13} color={estadoMarco.cor} />
+                                <Typography variant="caption" style={{ color: estadoMarco.cor }}>
+                                  {estadoMarco.rotulo}
+                                </Typography>
+                              </View>
+                              {qtdFotosMarco > 0 ? (
+                                <Typography variant="caption" color="muted" style={styles.contagemFotosMarco}>
+                                  {qtdFotosMarco} {qtdFotosMarco === 1 ? 'foto' : 'fotos'}
+                                </Typography>
+                              ) : null}
                             </View>
-                            <Badge
-                              label={
-                                marco.status === 'CONCLUIDO'
-                                  ? 'Concluído'
-                                  : marco.status === 'EM_ANDAMENTO'
-                                    ? 'Em Execução'
-                                    : 'Não Iniciado'
-                              }
-                              variant={
-                                marco.status === 'CONCLUIDO'
-                                  ? 'esmeralda'
-                                  : marco.status === 'EM_ANDAMENTO'
-                                    ? 'azul'
-                                    : 'laranja'
-                              }
-                              size="sm"
-                              dot
-                            />
                           </View>
 
                           <View style={styles.marcoAcoesRow}>
-                            <Button
-                              label={
-                                marco.status === 'NAO_INICIADO'
-                                  ? 'Iniciar Marco'
-                                  : marco.status === 'EM_ANDAMENTO'
-                                    ? 'Concluir Marco'
-                                    : 'Reabrir'
-                              }
-                              variant={
-                                marco.status === 'EM_ANDAMENTO' ? 'primary' : 'secondary'
-                              }
+                              <Button
+                              label={marco.status === 'NAO_INICIADO' ? 'Iniciar' : marco.status === 'EM_ANDAMENTO' ? 'Concluir' : 'Reabrir'}
+                              accessibilityLabel={marco.status === 'NAO_INICIADO' ? `Iniciar ${marco.nome}`
+                                : marco.status === 'EM_ANDAMENTO' ? `Concluir ${marco.nome}` : `Reabrir ${marco.nome}`}
+                              variant={marco.status === 'EM_ANDAMENTO' ? 'primary' : 'secondary'}
                               size="sm"
+                              style={marco.status === 'EM_ANDAMENTO' ? styles.botaoArdosia : null}
+                              textStyle={marco.status === 'EM_ANDAMENTO' ? null : styles.ardosia}
                               iconName={
                                 marco.status === 'CONCLUIDO' ? 'sync' : 'check-circle'
                               }
@@ -1224,18 +1098,24 @@ export default function EmpresaScreen() {
                             {protocoloDoMarco ? (
                               <Button
                                 label="Protocolo"
+                                accessibilityLabel={`Ver protocolo de ${marco.nome}`}
                                 variant="secondary"
                                 size="sm"
+                                style={styles.botaoSecundarioCompacto}
                                 iconName="document"
+                                textStyle={styles.ardosia}
                                 onPress={() => setMarcoProtocoloAtivo(marco)}
                               />
                             ) : null}
 
                             <Button
-                              label="Fotografar"
+                                label="Foto"
+                              accessibilityLabel={`Fotografar ${marco.nome}`}
                               variant="ghost"
                               size="sm"
+                              style={styles.botaoFotoCompacto}
                               iconName="camera"
+                              textStyle={styles.ardosia}
                               onPress={() =>
                                 handleDispararFotoContextual({ marcoId: marco.id })
                               }
@@ -1245,7 +1125,7 @@ export default function EmpresaScreen() {
                       );
                     })}
                   </View>
-                </Card>
+                  ) : null}
                 </Animated.View>
               );
             })}
@@ -1259,15 +1139,12 @@ export default function EmpresaScreen() {
           <View style={styles.abaContainer}>
             <View style={styles.secaoHeader}>
               <View style={styles.flex1}>
-                <Typography variant="titleMedium" color="strong">
-                  Árvore de Locais & Unidades
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Rastreabilidade de evidências por Bloco, Pavimento e Unidade
+                <Typography variant="display" accessibilityRole="header" style={styles.ardosia}>
+                  Estrutura
                 </Typography>
               </View>
               <Button
-                label="Novo Local"
+                label="Novo local"
                 variant="primary"
                 size="sm"
                 iconName="plus"
@@ -1278,7 +1155,7 @@ export default function EmpresaScreen() {
               />
             </View>
 
-            <Card subtle style={styles.resumoEstruturaCard}>
+            <Card elevated={false} style={styles.resumoEstruturaCard}>
               <View style={styles.resumoEstruturaItem}>
                 <Typography variant="titleMedium" color="primary" tabular>
                   {locais.filter((l) => l.tipo === 'BLOCO' || l.tipo === 'TORRE').length}
@@ -1320,21 +1197,21 @@ export default function EmpresaScreen() {
           <View style={styles.abaContainer}>
             <View style={styles.secaoHeader}>
               <View style={styles.flex1}>
-                <Typography variant="titleMedium" color="strong">
-                  Contratos & Suprimentos
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Controle de medição financeira e vigência de fornecedores
+                <Typography variant="display" accessibilityRole="header" style={styles.ardosia}>
+                  Contratos
                 </Typography>
               </View>
               <Button
-                label="Novo Contrato"
+                label="Novo contrato"
                 variant="primary"
                 size="sm"
                 iconName="plus"
                 onPress={() => setSheetContratoAberto(true)}
               />
             </View>
+
+            <Button label="Contratos e medições" variant="secondary" iconName="contract"
+              accessibilityLabel="Abrir contratos e medições" onPress={() => setSheetContratosAberto(true)} />
 
             {contratos.map((ctr, ctrIndex) => {
               const percMedido = Math.round(ctr.percentual_medido || 0);
@@ -1344,7 +1221,7 @@ export default function EmpresaScreen() {
 
               return (
                 <Animated.View key={ctr.id} entering={FadeInDown.delay(Math.min(ctrIndex, 6) * 45).duration(200)}>
-                <Card style={styles.contratoCard}>
+                <Card elevated={false} style={styles.contratoCard}>
                   <View style={styles.contratoTopRow}>
                     <Typography variant="mono" style={{ color: '#7C3AED', fontWeight: '800' }}>
                       {ctr.numero_contrato}
@@ -1424,10 +1301,7 @@ export default function EmpresaScreen() {
             <View style={[styles.secaoHeader, { marginTop: 8 }]}>
               <View>
                 <Typography variant="titleMedium" color="strong">
-                  Equipe Técnica & Compradores
-                </Typography>
-                <Typography variant="caption" color="muted">
-                  Usuários homologados com acesso ao empreendimento
+                  Equipe e compradores
                 </Typography>
               </View>
               <Badge label={`${equipeUsuarios.length} ativos`} variant="neutro" size="sm" />
@@ -1446,7 +1320,7 @@ export default function EmpresaScreen() {
                             : 'user'
                       }
                       size={18}
-                      color={ConstructoColors.primaria}
+                      color={ARDOSIA}
                     />
                   </View>
                   <View style={styles.flex1}>
@@ -1473,14 +1347,15 @@ export default function EmpresaScreen() {
 
       {/* Navegação Inferior Corporativa (4 Abas) */}
       <BottomTabBar<AbaEmpresa>
+        iconOnly
         activeTab={abaAtiva}
+        activeColor={ARDOSIA}
         onSelectTab={(tab) => setAbaAtiva(tab)}
         tabs={[
           {
             value: 'canteiro',
             label: 'Canteiro',
             iconName: 'camera',
-            badgeCount: kpis.evidenciasPendentes || undefined,
           },
           {
             value: 'cronograma',
@@ -1499,6 +1374,42 @@ export default function EmpresaScreen() {
           },
         ]}
       />
+
+      <BottomSheet visible={filtrosEvidenciaAbertos} title="Filtrar evidências"
+        onClose={() => setFiltrosEvidenciaAbertos(false)}>
+        <View style={styles.sheetStack}>
+          <Input label="Buscar" placeholder="Local, marco ou responsável" leftIcon="search"
+            focusColor={ARDOSIA} selectionColor={ARDOSIA} value={buscaEvidencia} onChangeText={setBuscaEvidencia} />
+          <Typography variant="bodyStrong" style={styles.ardosia}>Validação</Typography>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filtrosRow}>
+            {FILTROS_VALIDACAO.map(({ id, label }) => (
+              <Button key={id} label={label} size="sm"
+                variant={filtroValidacao === id ? 'primary' : 'secondary'}
+                style={filtroValidacao === id ? styles.botaoArdosia : null}
+                onPress={() => setFiltroValidacao(id)} />
+            ))}
+          </ScrollView>
+          {etapas.length ? (
+            <>
+              <Typography variant="bodyStrong" style={styles.ardosia}>Etapa</Typography>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filtrosRow}>
+                {[null, ...etapas].map((etapa) => {
+                  const id = etapa?.id ?? null;
+                  return <Button key={id ?? 'todas'} label={etapa?.nome ?? 'Todas as etapas'} size="sm"
+                    variant={filtroEtapaId === id ? 'primary' : 'secondary'}
+                    style={filtroEtapaId === id ? styles.botaoArdosia : null} onPress={() => setFiltroEtapaId(id)} />;
+                })}
+              </ScrollView>
+            </>
+          ) : null}
+          <View style={styles.acoesFiltroCanteiro}>
+            <Button label="Limpar" variant="ghost" onPress={limparFiltrosEvidencia} />
+            <Button label="Ver registros" style={styles.botaoArdosia} onPress={() => setFiltrosEvidenciaAbertos(false)} />
+          </View>
+        </View>
+      </BottomSheet>
 
       {/* Modal de Submissão Rápida em 3 Cliques */}
       <SubmissaoRapidaModal
@@ -1561,7 +1472,7 @@ export default function EmpresaScreen() {
       <BottomSheet
         visible={sheetObrasAberto}
         onClose={() => setSheetObrasAberto(false)}
-        title={modoCriarObra ? 'Novo Empreendimento' : 'Selecionar Canteiro Ativo'}
+        title={modoCriarObra ? 'Novo Empreendimento' : 'Selecionar obra'}
         subtitle={
           modoCriarObra
             ? 'Cadastre uma nova obra na carteira da construtora'
@@ -1578,6 +1489,8 @@ export default function EmpresaScreen() {
                   selected={selecionada}
                   onPress={() => {
                     setObraSelecionada(obra);
+                    limparFiltrosEvidencia();
+                    setEvidenciaInspecionadaId(null);
                     carregarDadosObra(obra.id);
                     setSheetObrasAberto(false);
                   }}
@@ -1657,8 +1570,8 @@ export default function EmpresaScreen() {
       <BottomSheet
         visible={sheetCronogramaAberto}
         onClose={() => setSheetCronogramaAberto(false)}
-        title="Adicionar ao Cronograma"
-        subtitle="Cadastre uma nova macroetapa ou marco de medição física"
+        title="Adicionar ao cronograma"
+
       >
         <View style={styles.sheetStack}>
           <SegmentedControl
@@ -1734,12 +1647,12 @@ export default function EmpresaScreen() {
         </View>
       </BottomSheet>
 
-      {/* Bottom Sheet: Novo Local Físico */}
+      {/* Bottom Sheet: Novo local Físico */}
       <BottomSheet
         visible={sheetLocalAberto}
         onClose={() => setSheetLocalAberto(false)}
-        title="Novo Local na Estrutura Física"
-        subtitle="Amplie a árvore de rastreabilidade do empreendimento"
+        title="Novo local"
+
       >
         <View style={styles.sheetStack}>
           <SegmentedControl
@@ -1809,12 +1722,12 @@ export default function EmpresaScreen() {
         </View>
       </BottomSheet>
 
-      {/* Bottom Sheet: Novo Contrato */}
+      {/* Bottom Sheet: Novo contrato */}
       <BottomSheet
         visible={sheetContratoAberto}
         onClose={() => setSheetContratoAberto(false)}
-        title="Cadastrar Contrato de Obra"
-        subtitle="Vincule um fornecedor ou empreiteira ao empreendimento"
+        title="Novo contrato"
+
       >
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.sheetStack}>
@@ -1891,7 +1804,7 @@ export default function EmpresaScreen() {
                       <Icon
                         name="shield-check"
                         size={18}
-                        color={ConstructoColors.primaria}
+                        color={ARDOSIA}
                       />
                       <View style={styles.flex1}>
                         <Typography variant="bodyStrong" color="strong">
@@ -1958,6 +1871,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  marcaCanteiro: { width: 20, height: 24 },
   roleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1985,58 +1899,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: ConstructoColors.borda,
   },
-  obraSelectorPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: ConstructoColors.superficie,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    borderRadius: ConstructoRadius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  obraSelectorInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  trocarObraChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: ConstructoRadius.full,
-    backgroundColor: ConstructoColors.primariaSuave,
-  },
-  siteStatusTicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    backgroundColor: ConstructoColors.superficie,
-    borderBottomWidth: 1,
-    borderBottomColor: ConstructoColors.borda,
-  },
-  siteTickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  siteTickerText: {
-    fontSize: 9.5,
-    letterSpacing: 0.3,
-  },
-  siteTickerDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: ConstructoColors.borda,
-  },
+  obraSelectorPill: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ardosia: { color: ARDOSIA },
   toastBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2046,7 +1910,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: ConstructoRadius.card,
-    backgroundColor: ConstructoColors.primaria,
+    backgroundColor: ARDOSIA,
   },
   scrollArea: {
     flex: 1,
@@ -2058,36 +1922,48 @@ const styles = StyleSheet.create({
   abaContainer: {
     gap: 16,
   },
-  kpiGrid: {
+  cronogramaCabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 2, marginBottom: 3 },
+  canteiroConteudo: { paddingHorizontal: 18, paddingTop: 20 },
+  canteiro: { gap: 14 },
+  canteiroObra: {
+    minHeight: 54,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    marginBottom: 2,
   },
-  kpiCard: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    padding: 14,
-    gap: 4,
-  },
-  kpiTopRow: {
+  nomeCanteiro: { color: ARDOSIA, fontSize: 29, lineHeight: 34, letterSpacing: -1 },
+  resumoCanteiro: { gap: 9 },
+  medicaoCanteiro: { padding: 14, borderRadius: 12, gap: 9 },
+  medicaoCabecalho: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  percentualCanteiro: { color: ARDOSIA, fontSize: 32, lineHeight: 38, letterSpacing: -1.2 },
+  avisoCanteiro: { gap: 8, alignItems: 'flex-start' },
+  trilhaCanteiro: { height: 9, overflow: 'hidden', backgroundColor: ConstructoColors.borda, borderRadius: 2 },
+  barraCanteiro: { height: '100%', backgroundColor: ARDOSIA },
+  incrementosCanteiro: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
+  incrementoCanteiro: { flex: 1, borderRightWidth: 2, borderRightColor: ConstructoColors.superficie },
+  filaCanteiro: {
+    minHeight: 49,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
-  kpiIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tickerPill: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  linhaAuditoria: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pontoStatus: { width: 6, height: 6, borderRadius: 3 },
+  totalAuditoria: { minWidth: 24, textAlign: 'right' },
+  linhaResumo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  resumoSecundario: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
+  tituloEvidencias: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  botaoArdosia: { backgroundColor: ARDOSIA, borderColor: ARDOSIA },
+  acoesFiltroCanteiro: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   secaoHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2109,90 +1985,73 @@ const styles = StyleSheet.create({
     backgroundColor: ConstructoColors.superficie,
   },
   chipFiltroAtivo: {
-    backgroundColor: ConstructoColors.primaria,
-    borderColor: ConstructoColors.primaria,
+    backgroundColor: ARDOSIA,
+    borderColor: ARDOSIA,
   },
-  chipEtapa: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: ConstructoRadius.button,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    backgroundColor: ConstructoColors.superficieSutil,
-  },
-  chipEtapaAtivo: {
-    borderColor: ConstructoColors.primaria,
-    backgroundColor: ConstructoColors.primariaSuave,
-  },
-  emptyCard: {
-    alignItems: 'center',
-    paddingVertical: 28,
-    gap: 6,
-  },
-  listaEvidencias: {
-    gap: 12,
+  listaEvidencias: { marginTop: -7 },
+  registro: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: ConstructoColors.borda,
   },
   cardEvidenciaItem: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    overflow: 'hidden',
-  },
-  trilhoStatus: {
-    width: 4,
-  },
-  cardEvidenciaConteudo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 12,
-    gap: 12,
-  },
-  acaoRapidaLinha: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: 11,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    paddingVertical: 10,
   },
+  acaoRapida: { alignSelf: 'flex-start', marginLeft: 66, marginTop: -5, marginBottom: 2, paddingHorizontal: 0 },
   thumbEvidencia: {
-    width: 72,
-    height: 72,
-    borderRadius: ConstructoRadius.field,
+    width: 55,
+    height: 55,
+    borderRadius: ConstructoRadius.xs,
+    overflow: 'hidden',
     backgroundColor: ConstructoColors.superficieSutil,
-  },
-  evidenciaItemBody: {
-    flex: 1,
-    gap: 4,
-  },
-  evidenciaItemTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  evidenciaMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  metaInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  etapaCard: {
-    gap: 12,
+  evidenciaItemBody: { flex: 1, minWidth: 0, gap: 3 },
+  linhaEstadoEvidencia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  resumoCronograma: { gap: 13, padding: 14, borderRadius: 14, borderColor: ConstructoColors.borda },
+  resumoGeralTopo: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  totalCronograma: { color: ConstructoColors.textoArdosia, fontSize: 34, lineHeight: 39, letterSpacing: -0.8 },
+  trilhaGeral: { height: 8, borderRadius: ConstructoRadius.full, backgroundColor: ConstructoColors.borda, overflow: 'hidden' },
+  avancoGeral: { height: '100%', backgroundColor: ARDOSIA, borderRadius: ConstructoRadius.full },
+  estatisticasMarcos: { flexDirection: 'row', alignItems: 'stretch' },
+  estatisticaMarco: { flex: 1, alignItems: 'center', gap: 2, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: ConstructoColors.borda },
+  etapaCard: { gap: 8, marginBottom: 2 },
+  cabecalhoEtapaPressionavel: {
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    gap: 9,
+    borderWidth: 1,
+    borderRadius: 13,
+    borderColor: ConstructoColors.borda,
+    backgroundColor: ConstructoColors.superficie,
   },
   etapaHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
-  etapaBadgesRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 4,
+  etapaIdentificacao: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  numeroEtapa: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  numeroEtapaTexto: { fontWeight: '700' },
+  etapaTituloLinha: { flex: 1, minWidth: 0, gap: 2 },
+  etapaProgressoColuna: { alignItems: 'flex-end', flexDirection: 'row', gap: 5 },
+  percentualEtapa: { fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
+  resumoEtapaLinha: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  trilhaCronograma: {
+    flex: 1,
+    height: 5,
+    borderRadius: ConstructoRadius.full,
+    backgroundColor: ConstructoColors.borda,
+    overflow: 'hidden',
   },
+  avancoCronograma: { height: '100%', backgroundColor: ARDOSIA, borderRadius: ConstructoRadius.full },
   barraTrilha: {
     height: 8,
     borderRadius: ConstructoRadius.full,
@@ -2203,31 +2062,33 @@ const styles = StyleSheet.create({
   },
   barraPreenchimento: {
     height: '100%',
-    backgroundColor: ConstructoColors.primaria,
+    backgroundColor: ARDOSIA,
   },
-  listaMarcosEtapa: {
-    gap: 10,
-    marginTop: 4,
-  },
+  listaMarcosEtapa: { marginHorizontal: 9, paddingLeft: 12, paddingBottom: 3, borderLeftWidth: 3, borderRadius: 2 },
+  descricaoEtapa: { paddingVertical: 8 },
   marcoRowCard: {
-    padding: 12,
-    borderRadius: ConstructoRadius.field,
-    borderWidth: 1,
-    borderColor: ConstructoColors.borda,
-    backgroundColor: ConstructoColors.superficieSutil,
-    gap: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 9,
+    paddingBottom: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: ConstructoColors.borda,
   },
   marcoRowTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
+  metaMarco: { gap: 4, marginTop: 3 },
+  estadoMarcoLinha: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  contagemFotosMarco: { marginTop: 2 },
   marcoAcoesRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    gap: 4,
   },
+  botaoSecundarioCompacto: { paddingHorizontal: 9 },
+  botaoFotoCompacto: { paddingHorizontal: 8 },
   resumoEstruturaCard: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -2258,7 +2119,7 @@ const styles = StyleSheet.create({
   },
   noHierarquiaDestaque: {
     borderColor: ConstructoColors.bordaFoco,
-    backgroundColor: ConstructoColors.primariaSuave,
+    backgroundColor: ConstructoColors.superficieSutil,
   },
   noHierarquiaHeader: {
     flexDirection: 'row',
@@ -2288,8 +2149,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   botaoCameraMini: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: ConstructoRadius.button,
     borderWidth: 1,
     borderColor: ConstructoColors.bordaFoco,
@@ -2332,7 +2193,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: ConstructoRadius.full,
-    backgroundColor: ConstructoColors.primariaSuave,
+    backgroundColor: ConstructoColors.superficieSutil,
     alignItems: 'center',
     justifyContent: 'center',
   },
