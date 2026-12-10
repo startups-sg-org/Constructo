@@ -334,3 +334,85 @@ export function listarCompradoresDaUnidade(
         { signal: options?.signal },
     );
 }
+
+export type MarcoProgressoUnidade = {
+    marco_id: number;
+    etapa_id: number;
+    etapa_nome: string;
+    marco_nome: string;
+    ordem: number;
+    progresso_id: number | null;
+    status: "NAO_INICIADO" | "EM_ANDAMENTO" | "CONCLUIDO";
+    iniciado_em: string | null;
+    concluido_em: string | null;
+};
+
+export type ProgressoMarcoRegistro = {
+    id: number;
+    local_obra_id: number;
+    marco_id: number;
+    status: "NAO_INICIADO" | "EM_ANDAMENTO" | "CONCLUIDO";
+    iniciado_em: string | null;
+    concluido_em: string | null;
+    criado_em: string;
+    atualizado_em: string;
+};
+
+export function listarMarcosProgressoUnidade(
+    empreendimentoId: number,
+    localId: number,
+    options?: ServiceRequestOptions,
+): Promise<MarcoProgressoUnidade[]> {
+    return apiRequest<MarcoProgressoUnidade[]>(
+        `/empreendimentos/${empreendimentoId}/locais/${localId}/marcos-progresso`,
+        { signal: options?.signal },
+    );
+}
+
+export function criarProgressoMarco(
+    empreendimentoId: number,
+    dados: { local_obra_id: number; marco_id: number },
+    options?: ServiceRequestOptions,
+): Promise<ProgressoMarcoRegistro> {
+    return apiRequest<ProgressoMarcoRegistro>(
+        `/empreendimentos/${empreendimentoId}/progressos`,
+        {
+            method: "POST",
+            body: JSON.stringify(dados),
+            signal: options?.signal,
+        },
+    );
+}
+
+export function iniciarProgressoMarco(
+    empreendimentoId: number,
+    progressoId: number,
+    options?: ServiceRequestOptions,
+): Promise<ProgressoMarcoRegistro> {
+    return apiRequest<ProgressoMarcoRegistro>(
+        `/empreendimentos/${empreendimentoId}/progressos/${progressoId}/iniciar`,
+        { method: "POST", signal: options?.signal },
+    );
+}
+
+export function concluirProgressoMarco(
+    empreendimentoId: number,
+    progressoId: number,
+    options?: ServiceRequestOptions,
+): Promise<ProgressoMarcoRegistro> {
+    return apiRequest<ProgressoMarcoRegistro>(
+        `/empreendimentos/${empreendimentoId}/progressos/${progressoId}/concluir`,
+        { method: "POST", signal: options?.signal },
+    );
+}
+
+export function reabrirProgressoMarco(
+    empreendimentoId: number,
+    progressoId: number,
+    options?: ServiceRequestOptions,
+): Promise<ProgressoMarcoRegistro> {
+    return apiRequest<ProgressoMarcoRegistro>(
+        `/empreendimentos/${empreendimentoId}/progressos/${progressoId}/reabrir`,
+        { method: "POST", signal: options?.signal },
+    );
+}

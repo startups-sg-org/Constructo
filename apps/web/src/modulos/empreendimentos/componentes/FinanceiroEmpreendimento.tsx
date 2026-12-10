@@ -10,6 +10,7 @@ import {
     type DataTableColumn,
 } from "../../../componentes/ui";
 import { formatarMoedaDecimal } from "../../../features/contratos/contratos.service";
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 import type { carregarFinanceiroEmpreendimento } from "../../../features/financeiro/financeiro.loader";
 import {
     atualizarLancamentoFinanceiro,
@@ -86,6 +87,7 @@ export default function FinanceiroEmpreendimento() {
 
     async function recarregar() {
         await revalidator.revalidate();
+        window.dispatchEvent(new Event(PROGRESS_UPDATED_EVENT));
     }
 
     async function handleMarcarComoPago(lancamento: LancamentoFinanceiro) {

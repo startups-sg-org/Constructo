@@ -86,9 +86,12 @@ class FinanceiroService:
         db: AsyncSession,
         empreendimento_id: int,
         regime: RegimeFinanceiroEnum,
+        contrato_id: uuid.UUID | None = None,
     ) -> list[EvolucaoMensalItem_Schema]:
         try:
-            return await self.repo.obter_evolucao_mensal(db, empreendimento_id, regime)
+            return await self.repo.obter_evolucao_mensal(
+                db, empreendimento_id, regime, contrato_id=contrato_id
+            )
         except FinanceiroError as erro:
             raise HTTPException(status_code=erro.status_code, detail=erro.detail) from erro
 
@@ -98,8 +101,11 @@ class FinanceiroService:
         empreendimento_id: int,
         regime: RegimeFinanceiroEnum,
         competencia: str | None = None,
+        contrato_id: uuid.UUID | None = None,
     ) -> DreEmpreendimento_Schema:
         try:
-            return await self.repo.obter_dre(db, empreendimento_id, regime, competencia)
+            return await self.repo.obter_dre(
+                db, empreendimento_id, regime, competencia, contrato_id=contrato_id
+            )
         except FinanceiroError as erro:
             raise HTTPException(status_code=erro.status_code, detail=erro.detail) from erro

@@ -28,8 +28,6 @@ export default function HomePage() {
 
     useEffect(() => {
         const controller = new AbortController();
-        setCarregando(true);
-        setErro(null);
 
         listarVitrinePublica({}, { signal: controller.signal })
             .then((dados) => {

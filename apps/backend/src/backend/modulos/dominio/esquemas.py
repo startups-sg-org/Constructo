@@ -509,6 +509,18 @@ class ProgressoMarcoLer(Leitura, ProgressoMarcoCriar):
     atualizado_em: datetime
 
 
+class MarcoProgressoUnidadeLer(BaseModel):
+    marco_id: int
+    etapa_id: int
+    etapa_nome: str
+    marco_nome: str
+    ordem: int
+    progresso_id: int | None = None
+    status: ProgressStatus
+    iniciado_em: datetime | None = None
+    concluido_em: datetime | None = None
+
+
 class HistoricoProgressoMarcoLer(Leitura):
     progresso_marco_id: int
     status_anterior: ProgressStatus

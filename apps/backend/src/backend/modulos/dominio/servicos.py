@@ -3,6 +3,7 @@
 Quem chama confirma ou desfaz a transação. No FastAPI, get_db já faz isso.
 """
 
+import uuid
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -862,11 +863,84 @@ async def criar_progresso(session: AsyncSession, dados: ProgressoMarcoCriar) -> 
     taxonomia = await _exigir(session, Taxonomia, etapa.taxonomia_id)
     if taxonomia.empreendimento_id != local.empreendimento_id:
         raise ValueError("Marco e unidade pertencem a empreendimentos diferentes")
+    existente = await session.scalar(
+        select(ProgressoMarco).where(
+            ProgressoMarco.local_obra_id == dados.local_obra_id,
+            ProgressoMarco.marco_id == dados.marco_id,
+        )
+    )
+    if existente is not None:
+        return existente
     progresso = ProgressoMarco(**dados.model_dump())
     session.add(progresso)
     await session.flush()
     await session.refresh(progresso)
     return progresso
+
+
+async def listar_marcos_progresso_unidade(
+    session: AsyncSession, empreendimento_id: int, local_id: int
+) -> list[dict]:
+    local = await _exigir(session, LocalObra, local_id)
+    if local.empreendimento_id != empreendimento_id:
+        raise ValueError("Local não pertence ao empreendimento")
+    if local.tipo != TipoLocal.UNIDADE:
+        raise ValueError("O progresso detalhado por marco só está disponível para unidades")
+
+    taxonomia = await session.scalar(
+        select(Taxonomia).where(Taxonomia.empreendimento_id == empreendimento_id)
+    )
+    if taxonomia is None:
+        return []
+
+    linhas = (
+        await session.execute(
+            select(
+                Marco.id,
+                Etapa.id,
+                Etapa.nome,
+                Marco.nome,
+                Marco.ordem,
+                ProgressoMarco.id,
+                ProgressoMarco.status,
+                ProgressoMarco.iniciado_em,
+                ProgressoMarco.concluido_em,
+            )
+            .join(Etapa, Marco.etapa_id == Etapa.id)
+            .outerjoin(
+                ProgressoMarco,
+                (ProgressoMarco.marco_id == Marco.id)
+                & (ProgressoMarco.local_obra_id == local_id),
+            )
+            .where(Etapa.taxonomia_id == taxonomia.id)
+            .order_by(Etapa.ordem, Etapa.id, Marco.ordem, Marco.id)
+        )
+    ).all()
+
+    return [
+        {
+            "marco_id": marco_id,
+            "etapa_id": etapa_id,
+            "etapa_nome": etapa_nome,
+            "marco_nome": marco_nome,
+            "ordem": ordem,
+            "progresso_id": progresso_id,
+            "status": EstadoMarco(status) if status is not None else EstadoMarco.NAO_INICIADO,
+            "iniciado_em": iniciado_em,
+            "concluido_em": concluido_em,
+        }
+        for (
+            marco_id,
+            etapa_id,
+            etapa_nome,
+            marco_nome,
+            ordem,
+            progresso_id,
+            status,
+            iniciado_em,
+            concluido_em,
+        ) in linhas
+    ]
 
 
 async def alterar_estado(
@@ -1287,10 +1361,36 @@ async def calcular_progresso_empreendimento(session: AsyncSession, empreendiment
 
 
 async def resumir_progresso_empreendimento(
-    session: AsyncSession, empreendimento_id: int
+    session: AsyncSession,
+    empreendimento_id: int,
+    *,
+    contrato_id: uuid.UUID | None = None,
 ) -> dict:
     """Consolida o avanço global e por macroetapa raiz usando unidades x marcos."""
     await _exigir(session, Empreendimento, empreendimento_id)
+    etapas_contrato: set[int] | None = None
+    if contrato_id is not None:
+        from backend.modulos.contracts.models import Contrato, ItemContratual
+
+        contrato = await session.get(Contrato, contrato_id)
+        if contrato is None:
+            raise ValueError("Contrato vinculado não encontrado")
+        if contrato.empreendimento_id != empreendimento_id:
+            raise ValueError("O contrato informado não pertence a este empreendimento")
+        etapas_contrato = {
+            int(e_id)
+            for e_id in (
+                await session.scalars(
+                    select(ItemContratual.etapa_id).where(
+                        ItemContratual.contrato_id == contrato_id,
+                        ItemContratual.ativo.is_(True),
+                        ItemContratual.etapa_id.is_not(None),
+                    )
+                )
+            ).all()
+            if e_id is not None
+        }
+
     taxonomia = await session.scalar(
         select(Taxonomia).where(Taxonomia.empreendimento_id == empreendimento_id)
     )
@@ -1354,16 +1454,25 @@ async def resumir_progresso_empreendimento(
     for marco_id, etapa_id in marcos:
         marcos_por_etapa.setdefault(etapa_id, []).append(marco_id)
 
-    financeiro_por_etapa = await _resumir_financeiro_por_etapa(session, empreendimento_id)
+    financeiro_por_etapa = await _resumir_financeiro_por_etapa(
+        session, empreendimento_id, contrato_id=contrato_id
+    )
 
     macroetapas = []
+    marcos_escopo_global: list[int] = []
+    filtrar_etapas_por_contrato = bool(contrato_id is not None and etapas_contrato)
     for etapa in (item for item in etapas if item.parent_id is None):
         etapas_incluidas = _listar_etapa_e_descendentes(etapa.id, filhos_por_etapa)
+        if filtrar_etapas_por_contrato and not set(etapas_incluidas).intersection(
+            etapas_contrato or set()
+        ):
+            continue
         marcos_incluidos = [
             marco_id
             for etapa_id in etapas_incluidas
             for marco_id in marcos_por_etapa.get(etapa_id, [])
         ]
+        marcos_escopo_global.extend(marcos_incluidos)
         resumo = _resumir_combinacoes(unidades, marcos_incluidos, progressos)
         valor_contratado_etapa = sum(
             (financeiro_por_etapa[0].get(e_id, Decimal("0.00")) for e_id in etapas_incluidas),
@@ -1385,11 +1494,14 @@ async def resumir_progresso_empreendimento(
             ),
         })
 
-    resumo_financeiro = await _resumir_financeiro_empreendimento(session, empreendimento_id)
+    resumo_financeiro = await _resumir_financeiro_empreendimento(
+        session, empreendimento_id, contrato_id=contrato_id
+    )
+    marcos_para_resumo = marcos_escopo_global if filtrar_etapas_por_contrato else ids_marcos
 
     return {
         "empreendimento_id": empreendimento_id,
-        **_resumir_combinacoes(unidades, ids_marcos, progressos),
+        **_resumir_combinacoes(unidades, marcos_para_resumo, progressos),
         **resumo_financeiro,
         "macroetapas": macroetapas,
     }
@@ -1405,40 +1517,49 @@ def calcular_percentual_ponderado(numerador: Decimal, denominador: Decimal) -> D
 
 
 async def _resumir_financeiro_empreendimento(
-    session: AsyncSession, empreendimento_id: int
+    session: AsyncSession,
+    empreendimento_id: int,
+    *,
+    contrato_id: uuid.UUID | None = None,
 ) -> dict[str, Decimal]:
     from backend.modulos.contracts.models import BoletimMedicao, Contrato
     from backend.modulos.contracts.schema.medicoes_schema import StatusBoletimEnum
 
     centavos = Decimal("0.01")
-    valor_contratado = Decimal(
-        await session.scalar(
-            select(func.coalesce(func.sum(Contrato.valor_total), Decimal("0.00"))).where(
-                Contrato.empreendimento_id == empreendimento_id,
-                Contrato.status.in_(("ativo", "finalizado")),
-            )
-        )
-        or 0
-    ).quantize(centavos, rounding=ROUND_HALF_UP)
+    stmt_contratado = select(
+        func.coalesce(func.sum(Contrato.valor_total), Decimal("0.00"))
+    ).where(Contrato.empreendimento_id == empreendimento_id)
+    if contrato_id is not None:
+        stmt_contratado = stmt_contratado.where(Contrato.id == contrato_id)
+    else:
+        stmt_contratado = stmt_contratado.where(Contrato.status.in_(("ativo", "finalizado")))
 
-    valor_medido = Decimal(
-        await session.scalar(
-            select(func.coalesce(func.sum(BoletimMedicao.valor_bruto), Decimal("0.00")))
-            .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
-            .where(
-                Contrato.empreendimento_id == empreendimento_id,
-                Contrato.status.in_(("ativo", "finalizado")),
-                BoletimMedicao.status.in_(
-                    (
-                        StatusBoletimEnum.APROVADO.value,
-                        StatusBoletimEnum.FATURADO.value,
-                        StatusBoletimEnum.ESTORNADO.value,
-                    )
-                ),
-            )
+    valor_contratado = Decimal(await session.scalar(stmt_contratado) or 0).quantize(
+        centavos, rounding=ROUND_HALF_UP
+    )
+
+    stmt_medido = (
+        select(func.coalesce(func.sum(BoletimMedicao.valor_bruto), Decimal("0.00")))
+        .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
+        .where(
+            Contrato.empreendimento_id == empreendimento_id,
+            BoletimMedicao.status.in_(
+                (
+                    StatusBoletimEnum.APROVADO.value,
+                    StatusBoletimEnum.FATURADO.value,
+                    StatusBoletimEnum.ESTORNADO.value,
+                )
+            ),
         )
-        or 0
-    ).quantize(centavos, rounding=ROUND_HALF_UP)
+    )
+    if contrato_id is not None:
+        stmt_medido = stmt_medido.where(Contrato.id == contrato_id)
+    else:
+        stmt_medido = stmt_medido.where(Contrato.status.in_(("ativo", "finalizado")))
+
+    valor_medido = Decimal(await session.scalar(stmt_medido) or 0).quantize(
+        centavos, rounding=ROUND_HALF_UP
+    )
 
     return {
         "valor_contratado": valor_contratado,
@@ -1448,7 +1569,10 @@ async def _resumir_financeiro_empreendimento(
 
 
 async def _resumir_financeiro_por_etapa(
-    session: AsyncSession, empreendimento_id: int
+    session: AsyncSession,
+    empreendimento_id: int,
+    *,
+    contrato_id: uuid.UUID | None = None,
 ) -> tuple[dict[int, Decimal], dict[int, Decimal]]:
     from backend.modulos.contracts.models import (
         BoletimMedicao,
@@ -1458,21 +1582,25 @@ async def _resumir_financeiro_por_etapa(
     )
     from backend.modulos.contracts.schema.medicoes_schema import StatusBoletimEnum
 
-    contratado_linhas = (
-        await session.execute(
-            select(
-                ItemContratual.etapa_id,
-                func.coalesce(func.sum(ItemContratual.valor_total), Decimal("0.00")),
-            )
-            .join(Contrato, ItemContratual.contrato_id == Contrato.id)
-            .where(
-                Contrato.empreendimento_id == empreendimento_id,
-                Contrato.status.in_(("ativo", "finalizado")),
-                ItemContratual.ativo.is_(True),
-                ItemContratual.etapa_id.is_not(None),
-            )
-            .group_by(ItemContratual.etapa_id)
+    stmt_contratado = (
+        select(
+            ItemContratual.etapa_id,
+            func.coalesce(func.sum(ItemContratual.valor_total), Decimal("0.00")),
         )
+        .join(Contrato, ItemContratual.contrato_id == Contrato.id)
+        .where(
+            Contrato.empreendimento_id == empreendimento_id,
+            ItemContratual.ativo.is_(True),
+            ItemContratual.etapa_id.is_not(None),
+        )
+    )
+    if contrato_id is not None:
+        stmt_contratado = stmt_contratado.where(ItemContratual.contrato_id == contrato_id)
+    else:
+        stmt_contratado = stmt_contratado.where(Contrato.status.in_(("ativo", "finalizado")))
+
+    contratado_linhas = (
+        await session.execute(stmt_contratado.group_by(ItemContratual.etapa_id))
     ).all()
     contratado_por_etapa = {
         int(etapa_id): Decimal(total or 0)
@@ -1480,30 +1608,32 @@ async def _resumir_financeiro_por_etapa(
         if etapa_id is not None
     }
 
-    medido_linhas = (
-        await session.execute(
-            select(
-                ItemContratual.etapa_id,
-                func.coalesce(func.sum(ItemBoletimMedicao.valor_bruto_item), Decimal("0.00")),
-            )
-            .join(ItemContratual, ItemBoletimMedicao.item_contratual_id == ItemContratual.id)
-            .join(BoletimMedicao, ItemBoletimMedicao.boletim_id == BoletimMedicao.id)
-            .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
-            .where(
-                Contrato.empreendimento_id == empreendimento_id,
-                Contrato.status.in_(("ativo", "finalizado")),
-                ItemContratual.etapa_id.is_not(None),
-                BoletimMedicao.status.in_(
-                    (
-                        StatusBoletimEnum.APROVADO.value,
-                        StatusBoletimEnum.FATURADO.value,
-                        StatusBoletimEnum.ESTORNADO.value,
-                    )
-                ),
-            )
-            .group_by(ItemContratual.etapa_id)
+    stmt_medido = (
+        select(
+            ItemContratual.etapa_id,
+            func.coalesce(func.sum(ItemBoletimMedicao.valor_bruto_item), Decimal("0.00")),
         )
-    ).all()
+        .join(ItemContratual, ItemBoletimMedicao.item_contratual_id == ItemContratual.id)
+        .join(BoletimMedicao, ItemBoletimMedicao.boletim_id == BoletimMedicao.id)
+        .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
+        .where(
+            Contrato.empreendimento_id == empreendimento_id,
+            ItemContratual.etapa_id.is_not(None),
+            BoletimMedicao.status.in_(
+                (
+                    StatusBoletimEnum.APROVADO.value,
+                    StatusBoletimEnum.FATURADO.value,
+                    StatusBoletimEnum.ESTORNADO.value,
+                )
+            ),
+        )
+    )
+    if contrato_id is not None:
+        stmt_medido = stmt_medido.where(BoletimMedicao.contrato_id == contrato_id)
+    else:
+        stmt_medido = stmt_medido.where(Contrato.status.in_(("ativo", "finalizado")))
+
+    medido_linhas = (await session.execute(stmt_medido.group_by(ItemContratual.etapa_id))).all()
     medido_por_etapa = {
         int(etapa_id): Decimal(total or 0)
         for etapa_id, total in medido_linhas

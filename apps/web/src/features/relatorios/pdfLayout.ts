@@ -83,7 +83,7 @@ export function estimateSectionWeight(section: SecaoRelatorio): number {
                 0,
             );
             const estLines = Math.max(section.items.length * 2, Math.ceil(chars / 72));
-            return 58 + section.items.length * 22 + estLines * 11;
+            return 58 + section.items.length * 32 + estLines * 11;
         }
         case "bars":
         case "ranking": {
@@ -527,15 +527,10 @@ export function drawCover(
 
     // Título principal da capa
     doc.setFont("helvetica", "bold");
-    const titleLines = wrap(doc, cover.title, COVER.titleWidth);
-    const titleSize = fitSize(
-        doc,
-        titleLines[0] ?? cover.title,
-        COVER.titleWidth,
-        COVER.titleSize,
-        20,
-    );
+    doc.setFontSize(COVER.titleSize);
+    const titleSize = fitSize(doc, cover.title, COVER.titleWidth * 1.9, COVER.titleSize, 20);
     doc.setFontSize(titleSize);
+    const titleLines = wrap(doc, cover.title, COVER.titleWidth);
     doc.setTextColor(INK.text);
     let yCursor = COVER.titleY;
     for (const line of titleLines.slice(0, 4)) {
@@ -563,11 +558,11 @@ export function drawCover(
     if (cover.period || cover.tag) {
         yCursor += 20;
         if (cover.tag) {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8);
             const pillW = Math.min(260, doc.getTextWidth(pdfText(cover.tag)) + 18);
             const pillBg = palette.primary;
             roundRect(doc, PAGE.margin, yCursor - 11, pillW, 18, 4, pillBg);
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(8);
             doc.setTextColor(isLight(pillBg) ? INK.text : INK.white);
             doc.text(pdfText(cover.tag), PAGE.margin + 9, yCursor + 0.5);
             yCursor += 20;

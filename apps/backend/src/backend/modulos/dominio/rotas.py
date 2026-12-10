@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -34,10 +35,12 @@ from .esquemas import (
     MarcoCriar,
     MarcoEtapaCriar,
     MarcoLer,
+    MarcoProgressoUnidadeLer,
     PavimentoCriar,
     ProgressoEmpreendimentoLer,
     ProgressoEtapaLer,
     ProgressoLocalLer,
+    ProgressoMarcoCriar,
     ProgressoMarcoLer,
     TaxonomiaConfigurar,
     TaxonomiaLer,
@@ -64,6 +67,7 @@ from .servicos import (
     criar_etapa,
     criar_local,
     criar_marco,
+    criar_progresso,
     exigir_etapa_do_empreendimento,
     exigir_marco_do_empreendimento,
     iniciar_progresso,
@@ -76,6 +80,7 @@ from .servicos import (
     listar_historico_progresso,
     listar_locais,
     listar_marcos,
+    listar_marcos_progresso_unidade,
     listar_taxonomias_disponiveis,
     personalizar_taxonomia,
     pode_gerir,
@@ -394,6 +399,44 @@ async def consultar_estrutura_fisica(
         raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
 
 
+@router.get(
+    "/{empreendimento_id}/locais/{local_id}/marcos-progresso",
+    response_model=list[MarcoProgressoUnidadeLer],
+)
+async def consultar_marcos_progresso_unidade(
+    empreendimento_id: int,
+    local_id: int,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        return await listar_marcos_progresso_unidade(session, empreendimento_id, local_id)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
+@router.post(
+    "/{empreendimento_id}/progressos",
+    response_model=ProgressoMarcoLer,
+    status_code=201,
+)
+async def cadastrar_progresso_marco(
+    empreendimento_id: int,
+    dados: ProgressoMarcoCriar,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
+    try:
+        local = await session.get(LocalObra, dados.local_obra_id)
+        if local is None or local.empreendimento_id != empreendimento_id:
+            raise ValueError("Local não pertence ao empreendimento")
+        return await criar_progresso(session, dados)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+
 @router.post(
     "/{empreendimento_id}/progressos/{progresso_id}/iniciar",
     response_model=ProgressoMarcoLer,
@@ -498,12 +541,20 @@ async def consultar_progresso_empreendimento(
     empreendimento_id: int,
     session: Annotated[AsyncSession, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+    contrato_id: Annotated[uuid.UUID | None, Query()] = None,
 ):
     await _exigir_acesso_ao_empreendimento(session, usuario, empreendimento_id)
     try:
-        return await resumir_progresso_empreendimento(session, empreendimento_id)
+        if contrato_id is None:
+            return await resumir_progresso_empreendimento(session, empreendimento_id)
+        return await resumir_progresso_empreendimento(
+            session, empreendimento_id, contrato_id=contrato_id
+        )
     except ValueError as erro:
-        raise HTTPException(status_code=404, detail="Empreendimento não encontrado") from erro
+        mensagem = str(erro)
+        if "pertence" in mensagem:
+            raise HTTPException(status_code=422, detail=mensagem) from erro
+        raise HTTPException(status_code=404, detail=mensagem) from erro
 
 
 @router.get(

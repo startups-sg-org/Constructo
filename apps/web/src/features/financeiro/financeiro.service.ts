@@ -138,8 +138,12 @@ export function obterEvolucaoMensal(
     empreendimentoId: number,
     regime: RegimeFinanceiro,
     options?: ServiceRequestOptions,
+    contratoId?: string | null,
 ): Promise<EvolucaoMensalItem[]> {
     const params = new URLSearchParams({ regime });
+    if (contratoId) {
+        params.set("contrato_id", contratoId);
+    }
     return apiRequest<EvolucaoMensalItem[]>(
         `/empreendimentos/${empreendimentoId}/financeiro/evolucao-mensal?${params.toString()}`,
         { signal: options?.signal },
@@ -151,10 +155,14 @@ export function obterDreEmpreendimento(
     regime: RegimeFinanceiro,
     competencia?: string | null,
     options?: ServiceRequestOptions,
+    contratoId?: string | null,
 ): Promise<DreEmpreendimento> {
     const params = new URLSearchParams({ regime });
     if (competencia) {
         params.set("competencia", competencia);
+    }
+    if (contratoId) {
+        params.set("contrato_id", contratoId);
     }
     return apiRequest<DreEmpreendimento>(
         `/empreendimentos/${empreendimentoId}/financeiro/dre?${params.toString()}`,

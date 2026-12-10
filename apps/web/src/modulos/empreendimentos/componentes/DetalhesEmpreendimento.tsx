@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useOutletContext, useRouteLoaderData, useSearchParams } from "react-router-dom";
 import type { EstruturaLocal } from "@constructo/shared";
 
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
+
 import {
     obterProgressoEmpreendimento,
     type ProgressoEmpreendimento,
@@ -73,8 +75,15 @@ export default function DetalhesEmpreendimento() {
     const [estadoProgresso, setEstadoProgresso] = useState<EstadoRecurso>("carregando");
     const [dre, setDre] = useState<DreEmpreendimento | null>(null);
     const [evolucao, setEvolucao] = useState<EvolucaoMensalItem[]>([]);
+    const [gatilhoRecarga, setGatilhoRecarga] = useState(0);
 
     const empreendimentoId = empreendimento?.id;
+
+    useEffect(() => {
+        const aoAtualizarProgresso = () => setGatilhoRecarga((n) => n + 1);
+        window.addEventListener(PROGRESS_UPDATED_EVENT, aoAtualizarProgresso);
+        return () => window.removeEventListener(PROGRESS_UPDATED_EVENT, aoAtualizarProgresso);
+    }, []);
 
     function selecionarAba(novaAba: AbaInternaImovel) {
         const next = new URLSearchParams(searchParams);
@@ -103,7 +112,7 @@ export default function DetalhesEmpreendimento() {
             });
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [empreendimentoId, gatilhoRecarga]);
 
     useEffect(() => {
         if (!empreendimentoId) return;
@@ -122,7 +131,7 @@ export default function DetalhesEmpreendimento() {
             });
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [empreendimentoId, gatilhoRecarga]);
 
     useEffect(() => {
         if (!empreendimentoId) return;
@@ -141,7 +150,7 @@ export default function DetalhesEmpreendimento() {
             });
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [empreendimentoId, gatilhoRecarga]);
 
     useEffect(() => {
         if (!empreendimentoId) return;
@@ -160,7 +169,7 @@ export default function DetalhesEmpreendimento() {
             });
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [abaAtiva, empreendimentoId, gatilhoRecarga]);
 
     useEffect(() => {
         if (!empreendimentoId) return;
@@ -180,7 +189,7 @@ export default function DetalhesEmpreendimento() {
             .catch(() => undefined);
 
         return () => controller.abort();
-    }, [empreendimentoId]);
+    }, [abaAtiva, empreendimentoId, gatilhoRecarga]);
 
     if (!empreendimento) return null;
 

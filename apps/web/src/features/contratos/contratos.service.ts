@@ -544,9 +544,13 @@ export type BoletimMedicaoDossie = {
 export function obterProgressoEmpreendimento(
     empreendimentoId: number,
     options?: ServiceRequestOptions,
+    contratoId?: string | null,
 ): Promise<ProgressoEmpreendimento> {
+    const query = contratoId
+        ? `?contrato_id=${encodeURIComponent(contratoId)}`
+        : "";
     return apiRequest<ProgressoEmpreendimento>(
-        `/empreendimentos/${empreendimentoId}/progresso`,
+        `/empreendimentos/${empreendimentoId}/progresso${query}`,
         { signal: options?.signal },
     );
 }

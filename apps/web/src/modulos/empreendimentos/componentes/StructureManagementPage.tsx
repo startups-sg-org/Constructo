@@ -2,6 +2,7 @@ import type { EstruturaLocal, LocalObra } from "@constructo/shared";
 import { useCallback, useMemo, useState } from "react";
 import { useLoaderData, useLocation, useSearchParams } from "react-router-dom";
 
+import ProgressOverview from "../../../componentes/ProgressOverview/ProgressOverview";
 import StructureTree from "../../../componentes/StructureTree/StructureTree";
 import { carregarEstruturaFisica } from "../../../features/empreendimentos/empreendimentos.loader";
 import { encontrarLocalSelecionado, LOCAL_SELECIONADO_PARAM, obterLocalSelecionadoId } from "../../../features/empreendimentos/localSelecionado";
@@ -11,6 +12,7 @@ import LocationCreationForm, { type TipoCriacaoLocal } from "./LocationCreationF
 import StructureBreadcrumb from "./StructureBreadcrumb";
 import StructureList from "./StructureList";
 import UnitBuyerLink, { type CompradorVinculado } from "./UnitBuyerLink";
+import UnitMilestonesPanel from "./UnitMilestonesPanel";
 
 const estilos = {
     pagina: "grid w-full min-w-0 gap-4",
@@ -259,14 +261,25 @@ export default function StructureManagementPage() {
                             empreendimentoNome={empreendimento.nome}
                         />
                         {localAtual?.tipo === "UNIDADE" && (
-                            <UnitBuyerLink
-                                key={`compradores-${localAtual.id}`}
-                                empreendimentoId={empreendimento.id}
-                                unidadeId={localAtual.id}
-                                compradoresVinculados={compradoresPorUnidade[localAtual.id] ?? []}
-                                onVinculado={registrarCompradorVinculado}
-                                onCompradoresCarregados={registrarCompradoresCarregados}
-                            />
+                            <>
+                                <ProgressOverview
+                                    key={`progresso-${localAtual.id}`}
+                                    localId={localAtual.id}
+                                />
+                                <UnitMilestonesPanel
+                                    key={`marcos-${localAtual.id}`}
+                                    empreendimentoId={empreendimento.id}
+                                    unidadeId={localAtual.id}
+                                />
+                                <UnitBuyerLink
+                                    key={`compradores-${localAtual.id}`}
+                                    empreendimentoId={empreendimento.id}
+                                    unidadeId={localAtual.id}
+                                    compradoresVinculados={compradoresPorUnidade[localAtual.id] ?? []}
+                                    onVinculado={registrarCompradorVinculado}
+                                    onCompradoresCarregados={registrarCompradoresCarregados}
+                                />
+                            </>
                         )}
                     </div>
                 </section>

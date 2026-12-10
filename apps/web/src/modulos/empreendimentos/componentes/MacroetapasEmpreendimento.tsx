@@ -64,7 +64,7 @@ export default function MacroetapasEmpreendimento({
                         {etapas.map((etapa, indice) => {
                             const resumoEtapa = progressoPorEtapa.get(etapa.id);
                             const temOrcamento =
-                                resumoEtapa != null && resumoEtapa.valor_contratado !== "0.00";
+                                resumoEtapa != null && Number(resumoEtapa.valor_contratado) > 0;
 
                             return (
                                 <li

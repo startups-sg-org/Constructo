@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import CabecalhoSecao from "../../../componentes/CabecalhoSecao/CabecalhoSecao";
+import { PROGRESS_UPDATED_EVENT } from "../../../componentes/ProgressOverview/ProgressOverview";
 import { Button, FeedbackBanner, Input, Select } from "../../../componentes/ui";
 import {
     atualizarConfigVitrine,
@@ -15,7 +16,8 @@ type ConfiguracaoVitrineEmpreendimentoProps = {
 export default function ConfiguracaoVitrineEmpreendimento({
     empreendimentoId,
 }: ConfiguracaoVitrineEmpreendimentoProps) {
-    const [carregando, setCarregando] = useState(true);
+    const [carregadoId, setCarregadoId] = useState<number | null>(null);
+    const carregando = carregadoId !== empreendimentoId;
     const [salvando, setSalvando] = useState(false);
     const [publicoVitrine, setPublicoVitrine] = useState(false);
     const [destaqueVitrine, setDestaqueVitrine] = useState(false);
@@ -31,7 +33,6 @@ export default function ConfiguracaoVitrineEmpreendimento({
 
     useEffect(() => {
         const controller = new AbortController();
-        setCarregando(true);
         obterConfigVitrine(empreendimentoId, { signal: controller.signal })
             .then((dados) => {
                 if (controller.signal.aborted) return;
@@ -45,14 +46,10 @@ export default function ConfiguracaoVitrineEmpreendimento({
                 setCapaUrl(dados.capa_url ?? "");
                 setContatoComercial(dados.contato_comercial ?? "");
             })
-            .catch(() => {
-                if (!controller.signal.aborted) {
-                    setCarregando(false);
-                }
-            })
+            .catch(() => undefined)
             .finally(() => {
                 if (!controller.signal.aborted) {
-                    setCarregando(false);
+                    setCarregadoId(empreendimentoId);
                 }
             });
         return () => controller.abort();
@@ -89,6 +86,7 @@ export default function ConfiguracaoVitrineEmpreendimento({
                     ? "Divulgação pública ativada na vitrine do Constructo."
                     : "Configurações de vitrine salvas (empreendimento oculto da vitrine pública).",
             );
+            window.dispatchEvent(new Event(PROGRESS_UPDATED_EVENT));
         } catch (err) {
             setErro(
                 err instanceof ApiError && err.message

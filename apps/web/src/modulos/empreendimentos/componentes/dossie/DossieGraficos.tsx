@@ -82,15 +82,19 @@ export default function DossieGraficos({ dossie }: DossieGraficosProps) {
 
     // 4. Participação dos itens no valor bruto deste BM
     const donutItens = useMemo<ItemDonutCallout[]>(() => {
-        const total = itens.reduce((acc, i) => acc + Math.max(0, Number(i.valor_bruto_item)), 0);
+        const positivos = [...itens]
+            .filter((i) => Number(i.valor_bruto_item) > 0)
+            .sort((a, b) => Number(b.valor_bruto_item) - Number(a.valor_bruto_item));
+        const total = positivos.reduce((acc, i) => acc + Number(i.valor_bruto_item), 0);
         if (total <= 0) return [];
-        return itens.slice(0, 6).map((item, idx) => {
-            const val = Math.max(0, Number(item.valor_bruto_item));
+
+        const principais = positivos.length > 6 ? positivos.slice(0, 5) : positivos;
+        const resultado: ItemDonutCallout[] = principais.map((item, idx) => {
+            const val = Number(item.valor_bruto_item);
             const rotuloCurto =
-                item.etapa_nome ||
-                (item.descricao_item.length > 20
+                item.descricao_item.length > 20
                     ? `${item.descricao_item.slice(0, 18)}…`
-                    : item.descricao_item);
+                    : item.descricao_item;
             return {
                 rotulo: rotuloCurto,
                 valor: val,
@@ -99,6 +103,20 @@ export default function DossieGraficos({ dossie }: DossieGraficosProps) {
                 valorFormatado: formatarMoedaDecimal(item.valor_bruto_item),
             };
         });
+
+        if (positivos.length > 6) {
+            const restantes = positivos.slice(5);
+            const somaRestante = restantes.reduce((acc, i) => acc + Number(i.valor_bruto_item), 0);
+            resultado.push({
+                rotulo: `Demais itens (${restantes.length})`,
+                valor: somaRestante,
+                percentual: Math.round((somaRestante / total) * 100),
+                cor: PALETA_ITENS[5 % PALETA_ITENS.length],
+                valorFormatado: formatarMoedaDecimal(somaRestante.toFixed(2)),
+            });
+        }
+
+        return resultado;
     }, [itens]);
 
     return (
