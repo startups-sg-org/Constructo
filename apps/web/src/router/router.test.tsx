@@ -47,9 +47,14 @@ vi.mock("../features/empreendimentos/empreendimentos.service", () => ({
   vincularCompradorAUnidade: vi.fn(),
 }));
 
-vi.mock("../features/evidencias/evidencias.service", () => ({
-  listarProtocolosRecentes: vi.fn(),
-}));
+vi.mock("../features/evidencias/evidencias.service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../features/evidencias/evidencias.service")>();
+  return {
+    ...actual,
+    listarEvidencias: vi.fn().mockResolvedValue([]),
+    listarProtocolosRecentes: vi.fn(),
+  };
+});
 
 
 vi.mock("../features/usuarios/usuarios.service", () => ({
@@ -504,9 +509,12 @@ describe("novo sistema de rotas", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Residencial Aurora" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Planejado")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Ficha & Estrutura" }));
+
     expect(screen.getByText("Duas torres")).toBeInTheDocument();
     expect(screen.getAllByText("Avenida Central, 100")).toHaveLength(2);
-    expect(screen.getByText("Planejado")).toBeInTheDocument();
     expect(screen.getByText("Data de criação")).toBeInTheDocument();
     expect(screen.getByText("Atualizado em")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Editar empreendimento" })).not.toBeInTheDocument();
@@ -514,7 +522,7 @@ describe("novo sistema de rotas", () => {
     expect(obterEmpreendimentoMock).toHaveBeenCalledWith(12, expect.anything());
   });
 
-  it("exibe a visão geral com estrutura, macroetapas e atividade reais", async () => {
+  it("exibe a visão geral com estrutura, macroetapas, painel analítico e biblioteca de documentos", async () => {
     const baseLocal = {
       empreendimento_id: empreendimento.id,
       ordem: 1,
@@ -570,40 +578,69 @@ describe("novo sistema de rotas", () => {
       atualizado_em: "2026-10-11T14:32:00Z",
     }]);
 
+    const user = userEvent.setup();
     montarRota("/admin/empreendimentos/12");
 
     expect(await screen.findByRole("heading", { name: "Visão geral" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Ficha & Estrutura" }));
+
     expect(screen.getByRole("heading", { name: "Informações gerais" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Resumo da obra" })).toBeInTheDocument();
-    expect(screen.getByText("Torres").previousElementSibling).toHaveTextContent("1");
+    expect((await screen.findByText("Torres")).previousElementSibling).toHaveTextContent("1");
     expect(screen.getByText("Pavimentos").previousElementSibling).toHaveTextContent("1");
     expect(screen.getByText("Unidades").previousElementSibling).toHaveTextContent("1");
     expect(screen.getByRole("heading", { name: "Avanço físico-financeiro global" })).toBeInTheDocument();
     expect(await screen.findByText("Não foi possível carregar o avanço físico-financeiro.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Macroetapas" }));
+
     expect(await screen.findByText("Fundações")).toBeInTheDocument();
     expect(screen.getByText("1 marco configurado")).toBeInTheDocument();
     expect(await screen.findByText("Protocolo Conferência das estacas criado")).toBeInTheDocument();
     expect(screen.getByText("Registro fotográfico das fundações.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "PAINEL" }));
+    expect(await screen.findByRole("heading", { name: /Painel — Residencial Aurora/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Baixar relatório \(PDF\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Avanço Físico Global" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "DOCUMENTOS" }));
+    expect(await screen.findByRole("heading", { name: "Biblioteca de documentos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Grade" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lista" })).toBeInTheDocument();
   });
 
   it("isola falhas parciais dos módulos da visão geral", async () => {
+    const user = userEvent.setup();
     obterTaxonomiaMock.mockRejectedValue(new ApiError("não encontrada", 404, "Not Found"));
     obterEstruturaFisicaMock.mockRejectedValue(new Error("estrutura indisponível"));
     listarProtocolosRecentesMock.mockRejectedValue(new Error("atividade indisponível"));
 
     montarRota("/admin/empreendimentos/12");
 
-    expect(await screen.findByText("Nenhuma taxonomia configurada para este empreendimento.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("tab", { name: "Ficha & Estrutura" }));
+
     expect(await screen.findByText("Não foi possível carregar o resumo da estrutura.")).toBeInTheDocument();
-    expect(await screen.findByText("Não foi possível carregar os protocolos recentes.")).toBeInTheDocument();
     expect(screen.getAllByText("Avenida Central, 100")).toHaveLength(2);
+
+    await user.click(screen.getByRole("tab", { name: "Macroetapas" }));
+
+    expect(await screen.findByText("Nenhuma taxonomia configurada para este empreendimento.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível carregar os protocolos recentes.")).toBeInTheDocument();
   });
 
   it("exibe os estados vazios sem inventar conteúdo", async () => {
+    const user = userEvent.setup();
     montarRota("/admin/empreendimentos/12");
+
+    await user.click(await screen.findByRole("tab", { name: "Macroetapas" }));
 
     expect(await screen.findByText("Nenhuma macroetapa configurada na taxonomia.")).toBeInTheDocument();
     expect(await screen.findByText("Nenhum protocolo criado recentemente.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Ficha & Estrutura" }));
+
     const resumoObra = screen.getByRole("region", { name: "Resumo da obra" });
     expect(within(resumoObra).getByText("Torres").previousElementSibling).toHaveTextContent("0");
     expect(within(resumoObra).getByText("Pavimentos").previousElementSibling).toHaveTextContent("0");
@@ -693,9 +730,11 @@ describe("novo sistema de rotas", () => {
 
     await waitFor(() => {
       expect(router.state.location.search).toBe("?localId=51");
+      expect(screen.getByRole("button", { name: "Unidade 704" })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
     });
-    const unidadeSelecionada = screen.getByRole("button", { name: "Unidade 704" });
-    expect(unidadeSelecionada).toHaveAttribute("aria-current", "true");
 
     const painel = screen.getByRole("complementary", { name: "Unidade 704" });
     expect(within(painel).queryByText("51")).not.toBeInTheDocument();
@@ -1150,5 +1189,169 @@ describe("novo sistema de rotas", () => {
       "aria-current",
       "true",
     );
+  });
+
+  it("renderiza o Dossiê Completo do Boletim de Medição e permite aprovação", async () => {
+    const contratosService = await import("../features/contratos/contratos.service");
+    const spyDossie = vi.spyOn(contratosService, "obterDossieBoletimMedicao").mockResolvedValue({
+      empreendimento: {
+        id: 12,
+        nome: "Residencial Aurora",
+        descricao: "Duas torres",
+        endereco: "Avenida Central, 100",
+        status: "EM_ANDAMENTO",
+        cidade_uf: "Palmas, TO",
+        tipologia: "Residencial",
+        construtora_nome: "Constructo",
+        previsao_entrega: "Out/2027",
+      },
+      contrato: {
+        id: "c-1",
+        objeto: "Acabamentos Finos",
+        descricao: "Porcelanato e pintura",
+        status: "ativo",
+        bdi_padrao: "18.00",
+        valor_total: "150000.00",
+        iniciado_em: "2026-09-01T10:00:00Z",
+        finalizado_em: null,
+        contratante: {
+          id: "emp-1",
+          razao_social: "Constructo Incorporadora Ltda",
+          nome_fantasia: "Constructo",
+          cnpj: "11.222.333/0001-81",
+          email: "contato@constructo.dev",
+          telefone: "63999990000",
+          type: "contratante",
+        },
+        contratado: {
+          id: "emp-2",
+          razao_social: "Acabamento Nobre Ltda",
+          nome_fantasia: "Acabamento Nobre",
+          cnpj: "88.999.111/0001-22",
+          email: "obras@nobre.dev",
+          telefone: "63997775544",
+          type: "contratada",
+        },
+        valor_medido_anterior: "20000.00",
+        valor_medido_atual: "30000.00",
+        valor_medido_acumulado: "50000.00",
+        saldo_contratual: "100000.00",
+        percentual_executado: "33.33",
+      },
+      boletim: {
+        id: "bm-1",
+        contrato_id: "c-1",
+        numero_sequencial: 2,
+        competencia: "2026-12",
+        status: "EM_ANALISE",
+        percentual_retencao: "5.00",
+        percentual_reajuste: "0.00",
+        valor_bruto: "30000.00",
+        valor_glosa: "0.00",
+        valor_reajuste: "0.00",
+        valor_retencao: "1500.00",
+        valor_liquido: "28500.00",
+        numero_nota_fiscal: null,
+        aprovado_em: null,
+        faturado_em: null,
+        criado_em: "2026-12-05T10:00:00Z",
+        atualizado_em: "2026-12-05T12:00:00Z",
+        itens: [],
+      },
+      itens: [
+        {
+          id: "ibm-1",
+          boletim_id: "bm-1",
+          item_contratual_id: "ic-1",
+          quantidade_medida: "100.0000",
+          valor_unitario_snapshot: "300.00",
+          bdi_snapshot: "18.00",
+          valor_bruto_item: "30000.00",
+          valor_glosa_item: "0.00",
+          boletim_estornado_id: null,
+          descricao_item: "Porcelanato 90x90",
+          unidade: "m2",
+          quantidade_contratada: "500.0000",
+          quantidade_acumulada_anterior: "50.0000",
+          quantidade_acumulada_atual: "150.0000",
+          saldo_restante: "350.0000",
+          percentual_fisico_acumulado: "30.00",
+          etapa_id: 4,
+          etapa_nome: "Acabamentos",
+          preco_unitario_sem_bdi: "254.24",
+          valor_liquido_item: "30000.00",
+        },
+      ],
+      serie_boletins: [],
+      aditivos: [
+        {
+          id: "ad-1",
+          item_contratual_id: "ic-1",
+          item_descricao: "Porcelanato 90x90",
+          numero_termo: "TA-01/2026",
+          delta_quantidade: "60.0000",
+          justificativa: "Ampliação do hall.",
+          criado_em: "2026-12-01T10:00:00Z",
+        },
+      ],
+      macroetapas_lastro: [],
+      protocolos_conformidade: [],
+      evidencias: [],
+      lancamentos_financeiros: [],
+      historico_eventos: [],
+      analise_auditoria: {
+        status_geral: "APTO",
+        resumo_escopo: "Escopo medido em Acabamentos.",
+        memoria_calculo_texto: "Memória de cálculo conferida.",
+        lastro_fisico_texto: "Lastro físico conferido.",
+        recomendacao_final: "Dossiê apto para aprovação.",
+        verificacoes: [
+          {
+            codigo: "ITENS_PLANILHA",
+            titulo: "Planilha preenchida",
+            aprovado: true,
+            detalhe: "1 item medido.",
+          },
+        ],
+      },
+    });
+    const spyAprovar = vi
+      .spyOn(contratosService, "aprovarBoletimMedicao")
+      .mockResolvedValue({
+        id: "bm-1",
+        contrato_id: "c-1",
+        numero_sequencial: 2,
+        competencia: "2026-12",
+        status: "APROVADO",
+        percentual_retencao: "5.00",
+        percentual_reajuste: "0.00",
+        valor_bruto: "30000.00",
+        valor_glosa: "0.00",
+        valor_reajuste: "0.00",
+        valor_retencao: "1500.00",
+        valor_liquido: "28500.00",
+        numero_nota_fiscal: null,
+        aprovado_em: "2026-12-08T12:00:00Z",
+        faturado_em: null,
+        criado_em: "2026-12-05T10:00:00Z",
+        atualizado_em: "2026-12-08T12:00:00Z",
+        itens: [],
+      });
+
+    const user = userEvent.setup();
+    montarRota("/admin/empreendimentos/12/contratos/c-1/medicoes/bm-1");
+
+    expect(
+      await screen.findByRole("heading", { name: /Boletim de Medição Nº 02/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Porcelanato 90x90")).toHaveLength(2);
+    expect(screen.getByText("TA-01/2026")).toBeInTheDocument();
+    expect(screen.getByText("Dossiê Apto para Aprovação")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Aprovar Medição/i }));
+    expect(spyAprovar).toHaveBeenCalledWith("c-1", "bm-1");
+
+    spyDossie.mockRestore();
+    spyAprovar.mockRestore();
   });
 });

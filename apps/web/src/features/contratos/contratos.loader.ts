@@ -9,6 +9,7 @@ import {
     listarContratosEmpreendimento,
     listarEmpresas,
     listarItensContrato,
+    obterDossieBoletimMedicao,
     type BoletimMedicao,
     type EmpresaResumo,
     type ItemContratualComSaldo,
@@ -68,5 +69,24 @@ export async function carregarContratosEmpreendimento({ params, request }: Loade
         etapas,
         boletinsPorContrato,
         itensPorContrato,
+    };
+}
+
+export async function carregarDossieBoletim({ params, request }: LoaderFunctionArgs) {
+    const empreendimentoId = Number(params.empreendimentoId);
+    const { contratoId, boletimId } = params;
+    if (!Number.isInteger(empreendimentoId) || empreendimentoId <= 0 || !contratoId || !boletimId) {
+        throw new Response("Boletim de medição não encontrado", { status: 404 });
+    }
+
+    const dossie = await obterDossieBoletimMedicao(contratoId, boletimId, {
+        signal: request.signal,
+    });
+
+    return {
+        empreendimentoId,
+        contratoId,
+        boletimId,
+        dossie,
     };
 }

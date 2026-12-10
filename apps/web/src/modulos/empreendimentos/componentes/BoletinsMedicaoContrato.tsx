@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 
 import {
     Button,
@@ -21,6 +22,7 @@ import { ApiError } from "../../../services/api";
 import BoletimItensEditor from "./BoletimItensEditor";
 
 type BoletinsMedicaoContratoProps = {
+    empreendimentoId?: number;
     contratoId: string;
     contratoAtivo: boolean;
     boletinsIniciais: BoletimMedicao[];
@@ -51,11 +53,13 @@ function competenciaAtual(): string {
 }
 
 export default function BoletinsMedicaoContrato({
+    empreendimentoId,
     contratoId,
     contratoAtivo,
     boletinsIniciais,
     onUpdated,
 }: BoletinsMedicaoContratoProps) {
+    const dentroDeRouter = useInRouterContext();
     const [boletinsLocais, setBoletinsLocais] = useState<{
         base: BoletimMedicao[];
         itens: BoletimMedicao[];
@@ -225,6 +229,14 @@ export default function BoletinsMedicaoContrato({
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
+                                    {dentroDeRouter && empreendimentoId ? (
+                                        <Link
+                                            to={`/admin/empreendimentos/${empreendimentoId}/contratos/${contratoId}/medicoes/${bm.id}`}
+                                            className="ds-focus-ring rounded-md border border-[var(--lp-gold-border)] bg-[var(--lp-gold-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--lp-gold-text)] no-underline hover:opacity-90"
+                                        >
+                                            Dossiê completo
+                                        </Link>
+                                    ) : null}
                                     <button
                                         className="ds-focus-ring rounded-md border border-border-control bg-surface px-2.5 py-1 text-[12px] font-medium text-foreground hover:bg-surface-hover"
                                         type="button"

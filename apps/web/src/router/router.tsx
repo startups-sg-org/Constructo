@@ -16,6 +16,7 @@ import FormularioEdicaoEmpreendimento from "../modulos/empreendimentos/component
 import DetalhesEmpreendimento from "../modulos/empreendimentos/componentes/DetalhesEmpreendimento";
 import LayoutEmpreendimentos from "../modulos/empreendimentos/componentes/LayoutEmpreendimentos";
 import ContratosEmpreendimento from "../modulos/empreendimentos/componentes/ContratosEmpreendimento";
+import DossieBoletimMedicao from "../modulos/empreendimentos/componentes/dossie/DossieBoletimMedicao";
 import FinanceiroEmpreendimento from "../modulos/empreendimentos/componentes/FinanceiroEmpreendimento";
 import MedicoesEmpreendimento from "../modulos/empreendimentos/componentes/MedicoesEmpreendimento";
 import StructureManagementPage from "../modulos/empreendimentos/componentes/StructureManagementPage";
@@ -51,7 +52,10 @@ import { carregarEditorProtocolos } from "../features/protocolos/protocolos.load
 import { adicionarEvidencia } from "../features/protocolos/evidencias.action";
 import { carregarChecklistEvidencias } from "../features/protocolos/evidencias.loader";
 import { alterarUsuario } from "../features/usuarios/usuarios.action";
-import { carregarContratosEmpreendimento } from "../features/contratos/contratos.loader";
+import {
+  carregarContratosEmpreendimento,
+  carregarDossieBoletim,
+} from "../features/contratos/contratos.loader";
 import { carregarFinanceiroEmpreendimento } from "../features/financeiro/financeiro.loader";
 import { carregarMedicoesEmpreendimento } from "../features/evidencias/medicoes.loader";
 
@@ -235,6 +239,15 @@ export const rotas: RouteObject[] = [
                 element: (
                   <PaginaPainel titulo="Contratos" subtitulo="Contratos vinculados a este empreendimento.">
                     <ContratosEmpreendimento />
+                  </PaginaPainel>
+                ),
+              },
+              {
+                path: "contratos/:contratoId/medicoes/:boletimId",
+                loader: carregarDossieBoletim,
+                element: (
+                  <PaginaPainel titulo="" subtitulo="">
+                    <DossieBoletimMedicao />
                   </PaginaPainel>
                 ),
               },

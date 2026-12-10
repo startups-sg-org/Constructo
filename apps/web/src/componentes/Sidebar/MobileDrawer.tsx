@@ -7,6 +7,7 @@ import {
     useRouteLoaderData,
 } from "react-router-dom";
 import { exigirAcessoAoPainel } from "../../features/auth/auth.loader";
+import type { TemaPublico } from "../../features/tema/useTemaPublico";
 import SidebarItem from "./SidebarItem";
 import { obterItensNavegacaoVisiveis } from "./navigationItems";
 import LogoConstructo from "../LogoConstructo/LogoConstructo";
@@ -14,9 +15,10 @@ import LogoConstructo from "../LogoConstructo/LogoConstructo";
 type MobileDrawerProps = {
     isOpen: boolean;
     onClose: () => void;
+    tema?: TemaPublico;
 };
 
-export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
+export default function MobileDrawer({ isOpen, onClose, tema = "light" }: MobileDrawerProps) {
     const { pathname } = useLocation();
     const usuario = useRouteLoaderData<typeof exigirAcessoAoPainel>("admin-autenticado");
     const itensVisiveis = obterItensNavegacaoVisiveis(usuario?.papel);
@@ -52,7 +54,8 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
     const drawer = (
         <div
-            className="fixed inset-0 z-50 flex md:hidden"
+            data-public-theme={tema}
+            className="tema-publico fixed inset-0 z-50 flex md:hidden"
             role="presentation"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose();
@@ -74,8 +77,8 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                         onClick={onClose}
                     >
                         <LogoConstructo
-                            className="h-8 w-8 flex-none text-[var(--color-constructo-primaria)]"
-                            topoClassName="text-[var(--color-constructo-destaque)]"
+                            className="h-8 w-8 flex-none text-[var(--lp-gold)]"
+                            topoClassName="text-[var(--lp-gold-hover)]"
                         />
                         <span className="truncate font-display text-[18px] font-semibold leading-6 text-foreground-strong">
                             Constructo

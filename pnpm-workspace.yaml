@@ -3,6 +3,7 @@ packages:
   - "packages/*"
 allowBuilds:
   '@parcel/watcher': false
+  core-js: false
   unrs-resolver: false
 minimumReleaseAgeExclude:
   - "@expo/cli@58.1.18 || 58.1.19"

@@ -367,3 +367,29 @@ class LeadConstrutora(Base):
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+
+
+
+# TODO (futuro): Evoluir o cálculo de progresso e a notificação ao comprador/dono da unidade.
+#
+# 1. Cálculo de progresso mais consistente (substituir ou complementar `calcular_progresso` em `regras.py`):
+#    - Hoje `calcular_progresso` só conta marcos com `status == CONCLUIDO` (peso igual = 1 para todos).
+#    - Avaliar adicionar peso numérico (ex.: `peso` em `Marco` ou `Etapa`) e/ou percentual de execução
+#      por marco/unidade para refletir avanço real (incluindo etapas em andamento ou medições).
+#
+# 2. Vínculo do comprador / dono do imóvel e mensagens automáticas:
+#    - `LocalObra` (`tipo == TipoLocal.UNIDADE`) já possui relação com usuários via `UsuarioUnidade`,
+#      mas avaliar se vale ter vínculo explícito de comprador/responsável e preferências/canal de
+#      contato (ex.: e-mail, WhatsApp, opt-in) para não misturar perfis/acessos.
+#    - Disparar mensagem automática apenas quando houver mudança relevante (ex.: avanço de
+#      etapa/marco ou nova `Publicacao` / `Evidencia` liberada para o comprador), evitando spam
+#      em ajustes internos ou rascunhos.
+#    - Exemplo de mensagem para o comprador da unidade:
+#      "Bom dia, senhor <Nome>! Sua unidade (<LocalObra>) agora está na etapa <Etapa/Marco>.
+#       Confira as atualizações e fotos: <link/evidencias>."
+#
+# 3. Manter `Taxonomia` -> `Etapa` -> `Marco` + `LocalObra` + `ProgressoMarco`:
+#    - Preserva o catálogo de etapas/marcos sem duplicar estrutura em cada unidade,
+#      conectando `local_obra_id` + `marco_id` em `ProgressoMarco` e `Evidencia`.

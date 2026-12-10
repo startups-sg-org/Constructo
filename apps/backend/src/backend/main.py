@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -46,6 +46,16 @@ app.include_router(progresso_router)
 app.include_router(evidencias_router)
 app.include_router(evidencias_upload_router)
 app.mount("/uploads", StaticFiles(directory=DIRETORIO_UPLOADS), name="evidencias_publicas")
+
+
+@app.middleware("http")
+async def garantir_vary_uploads(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/uploads"):
+        # Evita reaproveitamento incorreto de cache sem CORS ao rasterizar evidências para PDF
+        response.headers.setdefault("Vary", "Origin")
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 #--------------------------------------
 # Rotas do módulo contracts
