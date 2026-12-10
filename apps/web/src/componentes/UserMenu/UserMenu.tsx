@@ -9,7 +9,7 @@ type IconeProps = SVGProps<SVGSVGElement>;
 const estilos = {
     raiz: "user-menu relative flex-none",
     botao: "user-menu__botao ds-focus-ring-offset flex items-center gap-2.5 rounded-md border-0 bg-transparent p-1 text-left text-foreground transition-colors hover:text-foreground-strong",
-    avatar: "user-menu__avatar grid h-9 w-9 flex-none place-items-center rounded-full bg-brand text-label-md font-semibold leading-none text-white",
+    avatar: "user-menu__avatar grid h-9 w-9 flex-none place-items-center rounded-full bg-[var(--lp-gold)] text-label-md font-semibold leading-none text-[var(--lp-btn-gold-text)]",
     identificacao: "user-menu__identificacao grid min-w-0 text-left max-[640px]:hidden",
     nome: "user-menu__nome max-w-52 truncate text-body-md font-medium text-foreground-strong",
     funcao: "user-menu__funcao text-body-sm font-normal text-foreground-muted",

@@ -37,6 +37,7 @@ from .schema.itens_contratuais_schemas import (
 from .schema.medicoes_schema import (
     BoletimMedicao_Create_Schema,
     BoletimMedicao_Detalhe_Schema,
+    BoletimMedicao_Dossie_Schema,
     BoletimMedicao_Faturar_Schema,
     BoletimMedicao_FromDB_Schema,
     BoletimMedicao_ItensUpdate_Schema,
@@ -310,6 +311,17 @@ async def obter_detalhe_boletim_medicao(
 ):
     await _autorizar_contrato(db, usuario, contrato_id)
     return await medicao_service.obter_detalhe_boletim(db, contrato_id, boletim_id)
+
+
+@medicoes_router.get("/{boletim_id}/dossie", response_model=BoletimMedicao_Dossie_Schema)
+async def obter_dossie_boletim_medicao(
+    contrato_id: uuid.UUID,
+    boletim_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(get_admin_ou_gestor)],
+):
+    await _autorizar_contrato(db, usuario, contrato_id)
+    return await medicao_service.obter_dossie_boletim(db, contrato_id, boletim_id)
 
 
 @medicoes_router.put("/{boletim_id}/itens", response_model=BoletimMedicao_FromDB_Schema)

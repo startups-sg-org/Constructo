@@ -18,7 +18,7 @@ type SidebarProps = {
 };
 
 const estilos = {
-    raiz: "sidebar sticky top-0 z-20 hidden h-dvh flex-none flex-col items-start self-stretch border-r border-border-muted bg-card text-foreground transition-[width] duration-300 md:flex",
+    raiz: "sidebar print:hidden sticky top-0 z-20 hidden h-dvh flex-none flex-col items-start self-stretch border-r border-border-muted bg-card text-foreground transition-[width] duration-300 md:flex",
     aberta: "w-60",
     fechada: "w-20",
     cabecalho: "sidebar__cabecalho flex w-full items-center gap-3 border-b border-border-muted px-4 py-3.5",
@@ -57,8 +57,8 @@ export default function Sidebar({ className = "" }: SidebarProps) {
             <div className={cn(estilos.cabecalho, !aberta && estilos.cabecalhoFechado)}>
                 <NavLink className={estilos.marca} to="/admin" aria-label="Constructo — início">
                     <LogoConstructo
-                        className="h-8 w-8 flex-none text-[var(--color-constructo-primaria)]"
-                        topoClassName="text-[var(--color-constructo-destaque)]"
+                        className="h-8 w-8 flex-none text-[var(--lp-gold)]"
+                        topoClassName="text-[var(--lp-gold-hover)]"
                     />
                     <span className={cn(estilos.nome, aberta ? estilos.nomeVisivel : estilos.nomeOculto)}>Constructo</span>
                 </NavLink>

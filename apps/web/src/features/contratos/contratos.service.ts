@@ -310,12 +310,254 @@ export function estornarBoletimMedicao(
     );
 }
 
+export type ItemBoletimDossie = ItemBoletimMedicao & {
+    descricao_item: string;
+    unidade: string;
+    quantidade_contratada: string;
+    quantidade_acumulada_anterior: string;
+    quantidade_acumulada_atual: string;
+    saldo_restante: string;
+    percentual_fisico_acumulado: string;
+    etapa_id: number | null;
+    etapa_nome: string | null;
+    preco_unitario_sem_bdi: string;
+    valor_liquido_item: string;
+    saldo_restante_valor?: string;
+};
+
+export type EmpresaDossie = {
+    id: string;
+    razao_social: string;
+    nome_fantasia: string;
+    cnpj: string;
+    email: string;
+    telefone: string;
+    type: string;
+};
+
+export type BoletimSerieItem = {
+    id: string;
+    numero_sequencial: number;
+    competencia: string;
+    status: StatusBoletim;
+    valor_bruto: string;
+    valor_glosa: string;
+    valor_reajuste: string;
+    valor_retencao: string;
+    valor_liquido: string;
+    numero_nota_fiscal: string | null;
+    aprovado_em: string | null;
+    faturado_em: string | null;
+};
+
+export type AditivoDossie = {
+    id: string;
+    item_contratual_id: string;
+    item_descricao: string;
+    unidade?: string;
+    numero_termo: string;
+    delta_quantidade: string;
+    preco_unitario_com_bdi?: string;
+    impacto_financeiro?: string;
+    justificativa: string;
+    criado_em: string;
+};
+
+export type MarcoProgressoDossie = {
+    marco_id: number;
+    marco_nome: string;
+    etapa_id: number;
+    etapa_nome: string;
+    total_locais: number;
+    concluidos: number;
+    em_andamento: number;
+    nao_iniciados: number;
+    percentual_concluido: string;
+    locais_concluidos: string[];
+};
+
+export type MacroetapaLastroDossie = {
+    etapa_id: number;
+    etapa_nome: string;
+    valor_contratado_etapa: string;
+    valor_medido_anterior_etapa: string;
+    valor_medido_atual_etapa: string;
+    percentual_fisico_etapa: string;
+    percentual_financeiro_etapa?: string;
+    tem_locais_aferidos?: boolean;
+    divergencia_fisico_financeira?: boolean;
+    marcos: MarcoProgressoDossie[];
+};
+
+export type ProtocoloConformidadeDossie = {
+    protocolo_id: number;
+    protocolo_nome: string;
+    descricao: string | null;
+    marco_id: number;
+    marco_nome: string;
+    etapa_nome: string;
+    quantidade_minima: number;
+    evidencias_registradas: number;
+    itens_obrigatorios_total: number;
+    itens_obrigatorios_atendidos: number;
+    itens_totais: number;
+    atendido: boolean;
+    itens: Array<{
+        id: number;
+        nome: string;
+        obrigatorio: boolean;
+        atendido: boolean;
+    }>;
+};
+
+export type EvidenciaDossie = {
+    id: number;
+    arquivo_url: string;
+    descricao_tecnica: string | null;
+    capturado_em: string;
+    na_competencia: boolean;
+    anterior_ao_contrato?: boolean;
+    pertence_escopo_contrato?: boolean;
+    local_nome: string;
+    local_tipo: string;
+    marco_id: number;
+    marco_nome: string;
+    etapa_id: number;
+    etapa_nome: string;
+    item_protocolo_nome: string | null;
+    responsavel_nome: string;
+};
+
+export type LancamentoDossie = {
+    id: string;
+    tipo: string;
+    categoria_dre: string;
+    descricao: string;
+    competencia: string;
+    status: string;
+    valor: string;
+    data_vencimento: string | null;
+    data_pagamento: string | null;
+};
+
+export type EventoTimelineDossie = {
+    data_hora: string;
+    tipo: string;
+    titulo: string;
+    detalhe: string | null;
+    responsavel: string | null;
+};
+
+export type VerificacaoAuditoriaDossie = {
+    codigo: string;
+    titulo: string;
+    aprovado: boolean;
+    severidade?: "OK" | "RESSALVA" | "BLOQUEANTE";
+    detalhe: string;
+};
+
+export type StatusAuditoriaDossie =
+    | "APTO"
+    | "APTO_COM_RESSALVAS"
+    | "PENDENTE_DE_REVISAO"
+    | "COM_ALERTAS";
+
+export function formatarCnpj(cnpj: string | null | undefined): string {
+    const digitos = (cnpj ?? "").replace(/\D/g, "");
+    if (digitos.length !== 14) {
+        return cnpj?.trim() ? `${cnpj.trim()} (CNPJ inválido)` : "Não informado";
+    }
+    if (/^(\d)\1{13}$/.test(digitos)) {
+        return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)} (Inválido)`;
+    }
+    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`;
+}
+
+export function formatarDataHoraSegura(iso: string | null | undefined): string {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso).trim();
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${dd}/${mm}/${yyyy} às ${hh}:${min}`;
+}
+
+export type BoletimMedicaoDossie = {
+    empreendimento: {
+        id: number;
+        nome: string;
+        descricao: string | null;
+        endereco: string | null;
+        status: string;
+        cidade_uf: string | null;
+        tipologia: string | null;
+        construtora_nome: string | null;
+        previsao_entrega: string | null;
+    };
+    contrato: {
+        id: string;
+        objeto: string;
+        descricao: string;
+        status: string;
+        bdi_padrao: string;
+        valor_original?: string;
+        valor_aditivos?: string;
+        valor_total: string;
+        iniciado_em: string;
+        finalizado_em: string | null;
+        contratante: EmpresaDossie;
+        contratado: EmpresaDossie;
+        valor_medido_anterior: string;
+        valor_medido_atual: string;
+        valor_medido_acumulado: string;
+        retencao_acumulada?: string;
+        reajuste_acumulado?: string;
+        glosa_acumulada?: string;
+        saldo_contratual: string;
+        percentual_executado: string;
+    };
+    boletim: BoletimMedicao;
+    itens: ItemBoletimDossie[];
+    serie_boletins: BoletimSerieItem[];
+    aditivos: AditivoDossie[];
+    macroetapas_lastro: MacroetapaLastroDossie[];
+    protocolos_conformidade: ProtocoloConformidadeDossie[];
+    evidencias: EvidenciaDossie[];
+    lancamentos_financeiros: LancamentoDossie[];
+    historico_eventos: EventoTimelineDossie[];
+    analise_auditoria: {
+        status_geral: StatusAuditoriaDossie;
+        resumo_escopo: string;
+        memoria_calculo_texto: string;
+        lastro_fisico_texto: string;
+        recomendacao_final: string;
+        evidencias_fora_escopo_count?: number;
+        protocolos_aplicaveis_status?: string;
+        alertas_detalhados?: string[];
+        verificacoes: VerificacaoAuditoriaDossie[];
+    };
+};
+
 export function obterProgressoEmpreendimento(
     empreendimentoId: number,
     options?: ServiceRequestOptions,
 ): Promise<ProgressoEmpreendimento> {
     return apiRequest<ProgressoEmpreendimento>(
         `/empreendimentos/${empreendimentoId}/progresso`,
+        { signal: options?.signal },
+    );
+}
+
+export function obterDossieBoletimMedicao(
+    contratoId: string,
+    boletimId: string,
+    options?: ServiceRequestOptions,
+): Promise<BoletimMedicaoDossie> {
+    return apiRequest<BoletimMedicaoDossie>(
+        `/contratos/${contratoId}/medicoes/${boletimId}/dossie`,
         { signal: options?.signal },
     );
 }

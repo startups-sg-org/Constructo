@@ -60,3 +60,20 @@ def calcular_progresso(estados: Iterable[EstadoMarco]) -> int:
         if valores
         else 0
     )
+
+
+
+# TODO (futuro): Revisão da regra de negócio de `calcular_progresso` (considerada frágil).
+#
+# Hoje a função calcula uma porcentagem baseada apenas na contagem de marcos concluídos
+# (estados discretos: concluído ou não concluído), sem considerar valores financeiros,
+# horas gastas, pesos de planilha ou percentuais parciais de execução.
+#
+# Na prática, funciona como um checklist de etapas (marcos):
+# - Cada marco da unidade vale exatamente 1 ponto (todos têm o mesmo peso).
+# - Se uma unidade tem 5 marcos e 2 estão marcados como CONCLUIDO, o progresso será 40%
+#   (2 / 5), mesmo que um dos outros 3 marcos esteja EM_ANDAMENTO em 90% ou que um marco
+#   seja mais caro/demorado que outro na obra.
+#
+# Quando o sistema precisar de avanço físico ou financeiro ponderado (vindo de medições
+# ou planilhas), criar nova lógica/função usando pesos ou valores numéricos vindos do banco.

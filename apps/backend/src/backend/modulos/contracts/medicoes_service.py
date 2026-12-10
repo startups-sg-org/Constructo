@@ -3,10 +3,12 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .dossie_repository import DossieMedicaoRepo
 from .medicoes_repository import MedicaoError, MedicoesRepo
 from .schema.medicoes_schema import (
     BoletimMedicao_Create_Schema,
     BoletimMedicao_Detalhe_Schema,
+    BoletimMedicao_Dossie_Schema,
     BoletimMedicao_Faturar_Schema,
     BoletimMedicao_FromDB_Schema,
     BoletimMedicao_ItensUpdate_Schema,
@@ -16,6 +18,7 @@ from .schema.medicoes_schema import (
 class MedicaoService:
     def __init__(self) -> None:
         self.repo = MedicoesRepo()
+        self.dossie_repo = DossieMedicaoRepo()
 
     async def criar_boletim(
         self,
@@ -86,5 +89,13 @@ class MedicaoService:
     ) -> BoletimMedicao_Detalhe_Schema:
         try:
             return await self.repo.obter_detalhe_boletim(db, contrato_id, boletim_id)
+        except MedicaoError as erro:
+            raise HTTPException(status_code=erro.status_code, detail=erro.detail) from erro
+
+    async def obter_dossie_boletim(
+        self, db: AsyncSession, contrato_id: uuid.UUID, boletim_id: uuid.UUID
+    ) -> BoletimMedicao_Dossie_Schema:
+        try:
+            return await self.dossie_repo.montar_dossie(db, contrato_id, boletim_id)
         except MedicaoError as erro:
             raise HTTPException(status_code=erro.status_code, detail=erro.detail) from erro

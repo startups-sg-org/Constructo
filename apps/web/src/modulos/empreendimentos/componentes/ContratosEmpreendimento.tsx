@@ -101,6 +101,7 @@ export default function ContratosEmpreendimento() {
 
                             <BoletinsMedicaoContrato
                                 key={`boletins-${contrato.id}`}
+                                empreendimentoId={empreendimentoId}
                                 contratoId={contrato.id}
                                 contratoAtivo={contrato.status === "ativo"}
                                 boletinsIniciais={boletinsPorContrato[contrato.id] ?? []}
