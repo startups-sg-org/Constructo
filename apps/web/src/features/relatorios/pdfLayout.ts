@@ -444,23 +444,18 @@ export function drawCover(
         const cardH = 278;
 
         roundRect(doc, cardX - 4, cardY - 4, cardW + 8, cardH + 8, 8, INK.white);
+        roundRect(doc, cardX, cardY, cardW, cardH, 6, INK.obsidian);
         const ratio = cover.photo.width / Math.max(1, cover.photo.height);
         let drawW = cardW;
-        let drawH = cardW / ratio;
-        if (drawH < cardH) {
+        let drawH = drawW / ratio;
+        if (drawH > cardH) {
             drawH = cardH;
-            drawW = cardH * ratio;
+            drawW = drawH * ratio;
         }
-        const offsetX = cardX - (drawW - cardW) / 2;
-        const offsetY = cardY - (drawH - cardH) / 2;
+        const offsetX = cardX + (cardW - drawW) / 2;
+        const offsetY = cardY + (cardH - drawH) / 2;
 
-        doc.saveGraphicsState();
-        doc.roundedRect(cardX, cardY, cardW, cardH, 6, 6, null);
-        // Usa recorte nativo via clip quando disponível ou desenha ajustado à moldura
-        doc.addImage(cover.photo.dataUrl, "JPEG", cardX, cardY, cardW, cardH);
-        void offsetX;
-        void offsetY;
-        doc.restoreGraphicsState();
+        doc.addImage(cover.photo.dataUrl, "JPEG", offsetX, offsetY, drawW, drawH);
 
         // Legenda sobre a base da moldura
         if (cover.photoCaption) {

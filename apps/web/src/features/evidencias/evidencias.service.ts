@@ -315,7 +315,13 @@ export async function enviarEvidenciaParaItem(
     );
 }
 
+export function ehUrlImagem(url: string): boolean {
+    return /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(url) || url.startsWith("data:image/");
+}
+
 export function resolverUrlEvidencia(caminho: string): string {
-    if (/^(https?:|data:|blob:)/.test(caminho)) return caminho;
+    if (/^(https?:|data:|blob:)/.test(caminho) || caminho.startsWith("/images/")) {
+        return caminho;
+    }
     return `${API_URL}${caminho.startsWith("/") ? caminho : `/${caminho}`}`;
 }

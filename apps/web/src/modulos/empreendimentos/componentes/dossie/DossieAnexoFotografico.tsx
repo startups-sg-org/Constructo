@@ -1,25 +1,44 @@
 import { useMemo, useState } from "react";
 
 import type { EvidenciaDossie } from "../../../../features/contratos/contratos.service";
-import { resolverUrlEvidencia } from "../../../../features/evidencias/evidencias.service";
+import { resolverFotoEstagioAtualObra } from "../../../../features/empreendimentos/resolverFotoEstagioObra";
+import { ehUrlImagem, resolverUrlEvidencia } from "../../../../features/evidencias/evidencias.service";
 import { cn } from "../../../../utils/classes";
 import { formatarDataCaptura } from "../../../evidencias/evidenciaFormatters";
 
 type DossieAnexoFotograficoProps = {
+    empreendimentoId?: number;
     evidencias: EvidenciaDossie[];
     competencia: string;
     evidenciasForaEscopoCount?: number;
+    evidenciasObraGaleria?: EvidenciaDossie[];
+    capaUrl?: string | null;
 };
 
 export default function DossieAnexoFotografico({
+    empreendimentoId = 0,
     evidencias,
     competencia,
     evidenciasForaEscopoCount = 0,
+    evidenciasObraGaleria = [],
+    capaUrl = null,
 }: DossieAnexoFotograficoProps) {
     const [etapaFiltro, setEtapaFiltro] = useState<string>("TODAS");
     const [somenteCompetencia, setSomenteCompetencia] = useState(false);
     const [selecionada, setSelecionada] = useState<EvidenciaDossie | null>(null);
-    const [urlsComFalha, setUrlsComFalha] = useState<Record<number, boolean>>({});
+    const [urlsComFalha, setUrlsComFalha] = useState<Record<string | number, boolean>>({});
+
+    const galeriaImagem = useMemo(
+        () =>
+            evidenciasObraGaleria
+                .filter((ev) => Boolean(ev.arquivo_url) && ehUrlImagem(ev.arquivo_url))
+                .slice(0, 6),
+        [evidenciasObraGaleria],
+    );
+    const fotoFallback = useMemo(
+        () => resolverFotoEstagioAtualObra({ empreendimentoId, capaUrl }),
+        [capaUrl, empreendimentoId],
+    );
 
     const etapasDisponiveis = useMemo(
         () => [...new Set(evidencias.map((ev) => ev.etapa_nome))],
@@ -91,14 +110,107 @@ export default function DossieAnexoFotografico({
             </div>
 
             {evidenciasVisiveis.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[var(--lp-text-muted)]">
-                    Nenhuma evidência fotográfica vinculada às macroetapas deste contrato.
-                    {evidenciasForaEscopoCount > 0 ? (
-                        <p className="mt-1 text-[11px] text-[#F59E0B]">
-                            Existem {evidenciasForaEscopoCount} registro(s) em outras etapas da obra
-                            não exibidos por não pertencerem ao escopo medido.
-                        </p>
-                    ) : null}
+                <div className="space-y-4 py-6">
+                    <div className="text-center text-xs text-[var(--lp-text-muted)]">
+                        {evidencias.length === 0
+                            ? "Nenhuma evidência fotográfica vinculada às macroetapas deste contrato."
+                            : "Nenhuma evidência encontrada para os filtros selecionados."}
+                        {evidenciasForaEscopoCount > 0 ? (
+                            <p className="mt-1 text-[11px] text-[#F59E0B]">
+                                Existem {evidenciasForaEscopoCount} registro(s) em outras etapas da obra
+                                não contabilizados no lastro por não pertencerem ao escopo medido.
+                            </p>
+                        ) : null}
+                    </div>
+
+                    {evidencias.length === 0 && (
+                        <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-amber-400">
+                                Panorama visual da obra (fora do escopo desta etapa)
+                            </p>
+                            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                {galeriaImagem.length > 0 ? (
+                                    galeriaImagem.map((ev) => {
+                                        const chaveErro = `galeria-${ev.id}`;
+                                        return (
+                                            <button
+                                                key={ev.id}
+                                                type="button"
+                                                onClick={() => setSelecionada(ev)}
+                                                className="group cursor-pointer overflow-hidden rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface-muted)] text-left"
+                                            >
+                                                <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/20">
+                                                    {urlsComFalha[chaveErro] ? (
+                                                        <div className="flex h-full w-full flex-col items-center justify-center bg-rose-950/30 p-3 text-center text-[11px] text-rose-300">
+                                                            <i className="bi bi-image-alt mb-1 text-lg" aria-hidden="true" />
+                                                            <span>Falha ao carregar imagem no navegador</span>
+                                                        </div>
+                                                    ) : (
+                                                        <img
+                                                            src={resolverUrlEvidencia(ev.arquivo_url)}
+                                                            crossOrigin="anonymous"
+                                                            alt={`${ev.etapa_nome} — ${ev.marco_nome}`}
+                                                            loading="lazy"
+                                                            onError={() =>
+                                                                setUrlsComFalha((prev) => ({
+                                                                    ...prev,
+                                                                    [chaveErro]: true,
+                                                                }))
+                                                            }
+                                                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                        />
+                                                    )}
+                                                </div>
+                                                <div className="p-2.5 text-[11px]">
+                                                    <p className="truncate font-semibold text-[var(--lp-text-primary)]">
+                                                        {ev.etapa_nome} &middot; {ev.marco_nome}
+                                                    </p>
+                                                    <p className="mt-0.5 truncate text-[10px] text-[var(--lp-text-muted)]">
+                                                        {ev.local_nome} &middot; {formatarDataCaptura(ev.capturado_em)}
+                                                    </p>
+                                                </div>
+                                            </button>
+                                        );
+                                    })
+                                ) : (
+                                    <div className="overflow-hidden rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface-muted)]">
+                                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/20">
+                                            {urlsComFalha["fallback-capa"] ? (
+                                                <div className="flex h-full w-full flex-col items-center justify-center bg-rose-950/30 p-3 text-center text-[11px] text-rose-300">
+                                                    <i className="bi bi-image-alt mb-1 text-lg" aria-hidden="true" />
+                                                    <span>Falha ao carregar imagem no navegador</span>
+                                                </div>
+                                            ) : (
+                                                <img
+                                                    src={fotoFallback.url}
+                                                    crossOrigin="anonymous"
+                                                    alt="Imagem representativa da obra"
+                                                    loading="lazy"
+                                                    onError={() =>
+                                                        setUrlsComFalha((prev) => ({
+                                                            ...prev,
+                                                            "fallback-capa": true,
+                                                        }))
+                                                    }
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            )}
+                                        </div>
+                                        <div className="p-2.5 text-[11px]">
+                                            <p className="font-semibold text-[var(--lp-text-primary)]">
+                                                Imagem representativa do empreendimento
+                                            </p>
+                                            <p className="mt-0.5 text-[10px] text-[var(--lp-text-muted)]">
+                                                {fotoFallback.origem === "capa"
+                                                    ? "Capa cadastrada na ficha da obra"
+                                                    : "Ilustração do estágio atual da obra"}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
             ) : (
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

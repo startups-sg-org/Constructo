@@ -38,6 +38,8 @@ import {
     type ProgressoEmpreendimento,
     type StatusBoletim,
 } from "../../../features/contratos/contratos.service";
+import type { FotoEstagioObra } from "../../../features/empreendimentos/resolverFotoEstagioObra";
+import { ehUrlImagem, resolverUrlEvidencia } from "../../../features/evidencias/evidencias.service";
 import type { Taxonomia } from "../../../features/empreendimentos/empreendimentos.service";
 import {
     formatarCompetenciaCurta,
@@ -50,10 +52,14 @@ import {
 } from "../../../features/financeiro/financeiro.service";
 import { buildPainelObraReport } from "../../../features/relatorios/constructoReports";
 import { useGeradorRelatorioPdf } from "../../../features/relatorios/pdfGenerator";
+import { formatarDataCaptura } from "../../evidencias/evidenciaFormatters";
+import type { Evidencia } from "../../evidencias/types";
 import type { ResumoEstrutura } from "./visaoGeral.types";
 
 type PainelAnaliticoObraProps = {
     empreendimento: Empreendimento;
+    fotoEstagio?: FotoEstagioObra | null;
+    evidencias?: Evidencia[];
     progresso: ProgressoEmpreendimento | null;
     resumoEstrutura: ResumoEstrutura | null;
     taxonomia: Taxonomia | null;
@@ -96,6 +102,8 @@ function formatarEixoBRL(valor: number): string {
 
 export default function PainelAnaliticoObra({
     empreendimento,
+    fotoEstagio = null,
+    evidencias = [],
     progresso,
     resumoEstrutura,
     taxonomia,
@@ -320,7 +328,7 @@ export default function PainelAnaliticoObra({
                 ? b.status === "FATURADO" && Boolean(b.faturado_em)
                 : b.status === "APROVADO" || b.status === "FATURADO";
         })
-        .reduce((acc, b) => acc + (Number(b.valor_liquido) || 0), 0);
+        .reduce((acc, b) => acc + ((Number(b.valor_bruto) || 0) - (Number(b.valor_glosa) || 0)), 0);
 
     const custoDreNum = Number(dre?.kpis.custo_total ?? 0);
     const custoTotalNum = filtroEtapaAtivo
@@ -617,30 +625,65 @@ export default function PainelAnaliticoObra({
                                         ? "Todos os contratos"
                                         : (contratos.find((c) => c.id === contratoFiltro)
                                               ?.objeto ?? contratoFiltro);
-                                void baixarPdf(() =>
-                                    buildPainelObraReport({
-                                        empreendimento,
-                                        progresso: progressoAtivo
-                                            ? {
-                                                  ...progressoAtivo,
-                                                  total: totalMarcos,
-                                                  concluidos: marcosConcluidos,
-                                                  percentual: pctFisico,
-                                                  percentual_fisico: pctFisicoRaw.toFixed(2),
-                                                  valor_medido: filtroEtapaAtivo
-                                                      ? valorMedidoMacroetapas.toFixed(2)
-                                                      : progressoAtivo.valor_medido,
-                                                  macroetapas: macroetapasFiltradas,
-                                              }
-                                            : null,
-                                        dre,
-                                        evolucao,
-                                        contratos: contratosFiltrados,
-                                        boletins: boletinsFiltrados,
-                                        regime,
-                                        etapaFiltroNome: etapaNome,
-                                        contratoFiltroNome: contratoNome,
-                                    }),
+                                const evidenciasImagem = evidencias.filter(
+                                    (ev) => Boolean(ev.arquivo_url) && ehUrlImagem(ev.arquivo_url),
+                                );
+                                const fotosObra =
+                                    evidenciasImagem.length > 0
+                                        ? evidenciasImagem.slice(0, 6).map((ev) => ({
+                                              url: resolverUrlEvidencia(ev.arquivo_url),
+                                              badge: "CAMPO",
+                                              title: ev.marco.nome,
+                                              subtitle:
+                                                  ev.descricao_tecnica ||
+                                                  "Registro fotográfico de acompanhamento de obra",
+                                              meta: `${ev.local_obra.nome} • ${ev.responsavel.nome} • ${formatarDataCaptura(ev.capturado_em)}`,
+                                          }))
+                                        : fotoEstagio
+                                          ? [
+                                                {
+                                                    url: fotoEstagio.url,
+                                                    badge:
+                                                        fotoEstagio.origem === "capa"
+                                                            ? "CAPA"
+                                                            : "ESTÁGIO",
+                                                    title: empreendimento.nome,
+                                                    subtitle:
+                                                        fotoEstagio.legenda ??
+                                                        "Registro visual representativo da obra",
+                                                    meta: `${empreendimento.endereco ?? "Empreendimento Constructo"} • Status: ${empreendimento.status}`,
+                                                },
+                                            ]
+                                          : undefined;
+                                void baixarPdf(
+                                    () =>
+                                        buildPainelObraReport({
+                                            empreendimento,
+                                            progresso: progressoAtivo
+                                                ? {
+                                                      ...progressoAtivo,
+                                                      total: totalMarcos,
+                                                      concluidos: marcosConcluidos,
+                                                      percentual: pctFisico,
+                                                      percentual_fisico: pctFisicoRaw.toFixed(2),
+                                                      valor_medido: filtroEtapaAtivo
+                                                          ? valorMedidoMacroetapas.toFixed(2)
+                                                          : progressoAtivo.valor_medido,
+                                                      macroetapas: macroetapasFiltradas,
+                                                  }
+                                                : null,
+                                            dre,
+                                            evolucao,
+                                            contratos: contratosFiltrados,
+                                            boletins: boletinsFiltrados,
+                                            regime,
+                                            etapaFiltroNome: etapaNome,
+                                            contratoFiltroNome: contratoNome,
+                                            fotosObra,
+                                        }),
+                                    {
+                                        coverPhotoUrl: fotoEstagio?.url,
+                                    },
                                 );
                             }}
                             className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-[#DC2626] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:cursor-wait disabled:opacity-65"
@@ -690,6 +733,7 @@ export default function PainelAnaliticoObra({
                     <p className="mt-1 text-xs text-[var(--lp-text-muted)]">
                         Receita líquida: {formatarMoedaDecimal(dre?.kpis.receita_liquida ?? "0")} · Margem:{" "}
                         {dre?.kpis.margem_liquida_percentual ?? "0"}%
+                        {filtroEtapaAtivo && " (DRE do contrato/obra)"}
                     </p>
                     <SparklineArea
                         pontos={pontosSparklineSaidas}

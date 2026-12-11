@@ -16,7 +16,9 @@ from backend.modulos.dominio.modelos import (
     LocalObra,
     Marco,
     ProgressoMarco,
+    Taxonomia,
 )
+from backend.modulos.dominio.regras import TipoLocal
 from backend.modulos.evidencias.modulos import ItemProtocolo, ProtocoloEvidencia
 from backend.modulos.financeiro.models import LancamentoFinanceiro
 from backend.modulos.usuarios.modelos import Usuario
@@ -315,19 +317,63 @@ class DossieMedicaoRepo:
 
         # Se nenhuma etapa específica foi marcada nos itens medidos, considera todas as etapas vinculadas ao contrato
         etapas_relevantes_ids = etapas_medidas_ids or etapas_ids
+        filhos_por_etapa: dict[int, list[int]] = {}
+        todas_etapas_obra = list(
+            (
+                await db.scalars(
+                    select(Etapa)
+                    .join(Taxonomia, Etapa.taxonomia_id == Taxonomia.id)
+                    .where(Taxonomia.empreendimento_id == empreendimento.id)
+                )
+            ).all()
+        )
+        for et in todas_etapas_obra:
+            mapa_etapas.setdefault(et.id, et)
+            if et.parent_id is not None:
+                filhos_por_etapa.setdefault(et.parent_id, []).append(et.id)
+
+        def _expandir_etapas(raiz_id: int, ignorar: set[int] | None = None) -> set[int]:
+            visitados = {raiz_id}
+            fila = [raiz_id]
+            while fila:
+                atual = fila.pop(0)
+                for filho_id in filhos_por_etapa.get(atual, []):
+                    if ignorar and filho_id in ignorar:
+                        continue
+                    if filho_id not in visitados:
+                        visitados.add(filho_id)
+                        fila.append(filho_id)
+            return visitados
+
+        etapas_expandidas_ids: set[int] = set()
+        for e_id in etapas_relevantes_ids:
+            etapas_expandidas_ids.update(_expandir_etapas(e_id))
+
         marcos_etapas: list[Marco] = []
-        if etapas_relevantes_ids:
+        if etapas_expandidas_ids:
             marcos_etapas = list(
                 (
                     await db.scalars(
                         select(Marco)
-                        .where(Marco.etapa_id.in_(etapas_relevantes_ids))
+                        .where(Marco.etapa_id.in_(etapas_expandidas_ids))
                         .order_by(Marco.etapa_id.asc(), Marco.ordem.asc())
                     )
                 ).all()
             )
         marcos_ids = [m.id for m in marcos_etapas]
         mapa_marcos = {m.id: m for m in marcos_etapas}
+
+        # Unidades da obra (para compatibilizar avanço físico com o cálculo do Painel quando o marco é aferido por unidade)
+        unidades_ids = set(
+            (
+                await db.scalars(
+                    select(LocalObra.id).where(
+                        LocalObra.empreendimento_id == empreendimento.id,
+                        LocalObra.tipo == TipoLocal.UNIDADE,
+                    )
+                )
+            ).all()
+        )
 
         # Progressos dos marcos por etapa
         progressos_rows: list[ProgressoMarco] = []
@@ -399,8 +445,28 @@ class DossieMedicaoRepo:
                 or 0
             )
 
-        # Carrega nomes de itens de protocolo e etapas dos marcos das evidências
-        todos_marcos_ev_ids = {ev.marco_id for ev in evidencias_rows}
+        # Galeria visual geral do empreendimento (usada para garantir imagens da obra no relatório sem alterar a auditoria de escopo)
+        ids_evidencias_escopo = {ev.id for ev in evidencias_rows}
+        stmt_galeria = (
+            select(Evidencia)
+            .options(
+                selectinload(Evidencia.local_obra),
+                selectinload(Evidencia.marco),
+                selectinload(Evidencia.responsavel),
+            )
+            .join(LocalObra, Evidencia.local_obra_id == LocalObra.id)
+            .where(LocalObra.empreendimento_id == empreendimento.id)
+        )
+        if ids_evidencias_escopo:
+            stmt_galeria = stmt_galeria.where(~Evidencia.id.in_(ids_evidencias_escopo))
+        galeria_rows = list(
+            (
+                await db.scalars(
+                    stmt_galeria.order_by(Evidencia.capturado_em.desc(), Evidencia.id.desc()).limit(6)
+                )
+            ).all()
+        )
+        todos_marcos_ev_ids = {ev.marco_id for ev in [*evidencias_rows, *galeria_rows]}
         if todos_marcos_ev_ids - set(mapa_marcos.keys()):
             extras_marcos = (
                 await db.scalars(
@@ -433,13 +499,7 @@ class DossieMedicaoRepo:
         hoje_data = datetime.now(UTC).date()
         limite_data_valida = max(hoje_data, fim_competencia_data)
 
-        for ev in evidencias_rows:
-            contagem_evidencias_por_marco[ev.marco_id] = (
-                contagem_evidencias_por_marco.get(ev.marco_id, 0) + 1
-            )
-            if ev.item_protocolo_id is not None:
-                item_protocolo_ids_atendidos.add(ev.item_protocolo_id)
-
+        def _serializar_evidencia(ev: Evidencia, *, pertence_escopo: bool) -> EvidenciaDossie_Schema:
             marco_obj = mapa_marcos.get(ev.marco_id)
             etapa_id_ev = marco_obj.etapa_id if marco_obj else 0
             etapa_obj = mapa_etapas.get(etapa_id_ev)
@@ -448,32 +508,47 @@ class DossieMedicaoRepo:
                 if ev.responsavel
                 else "Equipe técnica"
             )
-            data_ev = _normalizar_data(ev.capturado_em).date()
-            evidencias_dossie.append(
-                EvidenciaDossie_Schema(
-                    id=ev.id,
-                    arquivo_url=ev.arquivo_url,
-                    descricao_tecnica=ev.descricao_tecnica,
-                    capturado_em=ev.capturado_em,
-                    na_competencia=ev.capturado_em.strftime("%Y-%m") == boletim.competencia,
-                    anterior_ao_contrato=data_ev < contrato_inicio_data,
-                    pertence_escopo_contrato=True,
-                    local_nome=ev.local_obra.nome if ev.local_obra else f"Local #{ev.local_obra_id}",
-                    local_tipo=str(ev.local_obra.tipo.value if hasattr(ev.local_obra.tipo, "value") else ev.local_obra.tipo)
-                    if ev.local_obra
-                    else "UNIDADE",
-                    marco_id=ev.marco_id,
-                    marco_nome=ev.marco.nome if ev.marco else f"Marco #{ev.marco_id}",
-                    etapa_id=etapa_id_ev,
-                    etapa_nome=etapa_obj.nome if etapa_obj else "Execução de obra",
-                    item_protocolo_nome=(
-                        mapa_item_prot_nome.get(ev.item_protocolo_id)
-                        if ev.item_protocolo_id is not None
-                        else None
-                    ),
-                    responsavel_nome=nome_resp,
+            data_ev_utc = _normalizar_data(ev.capturado_em)
+            data_ev = data_ev_utc.date()
+            return EvidenciaDossie_Schema(
+                id=ev.id,
+                arquivo_url=ev.arquivo_url,
+                descricao_tecnica=ev.descricao_tecnica,
+                capturado_em=ev.capturado_em,
+                na_competencia=data_ev_utc.strftime("%Y-%m") == boletim.competencia,
+                anterior_ao_contrato=data_ev < contrato_inicio_data,
+                pertence_escopo_contrato=pertence_escopo,
+                local_nome=ev.local_obra.nome if ev.local_obra else f"Local #{ev.local_obra_id}",
+                local_tipo=str(
+                    ev.local_obra.tipo.value
+                    if hasattr(ev.local_obra.tipo, "value")
+                    else ev.local_obra.tipo
                 )
+                if ev.local_obra
+                else "UNIDADE",
+                marco_id=ev.marco_id,
+                marco_nome=ev.marco.nome if ev.marco else f"Marco #{ev.marco_id}",
+                etapa_id=etapa_id_ev,
+                etapa_nome=etapa_obj.nome if etapa_obj else "Execução de obra",
+                item_protocolo_nome=(
+                    mapa_item_prot_nome.get(ev.item_protocolo_id)
+                    if ev.item_protocolo_id is not None
+                    else None
+                ),
+                responsavel_nome=nome_resp,
             )
+
+        for ev in evidencias_rows:
+            contagem_evidencias_por_marco[ev.marco_id] = (
+                contagem_evidencias_por_marco.get(ev.marco_id, 0) + 1
+            )
+            if ev.item_protocolo_id is not None:
+                item_protocolo_ids_atendidos.add(ev.item_protocolo_id)
+            evidencias_dossie.append(_serializar_evidencia(ev, pertence_escopo=True))
+
+        evidencias_obra_galeria = [
+            _serializar_evidencia(ev, pertence_escopo=False) for ev in galeria_rows
+        ]
 
         # Protocolos ligados aos marcos relevantes
         protocolos_dossie: list[ProtocoloConformidadeDossie_Schema] = []
@@ -542,7 +617,15 @@ class DossieMedicaoRepo:
             valor_ant_etapa = Decimal("0.00")
             if itens_etapa_ids:
                 soma_ant = await db.scalar(
-                    select(func.coalesce(func.sum(ItemBoletimMedicao.valor_bruto_item), Decimal("0.00")))
+                    select(
+                        func.coalesce(
+                            func.sum(
+                                ItemBoletimMedicao.valor_bruto_item
+                                - ItemBoletimMedicao.valor_glosa_item
+                            ),
+                            Decimal("0.00"),
+                        )
+                    )
                     .join(BoletimMedicao, ItemBoletimMedicao.boletim_id == BoletimMedicao.id)
                     .where(
                         ItemBoletimMedicao.item_contratual_id.in_(itens_etapa_ids),
@@ -555,14 +638,17 @@ class DossieMedicaoRepo:
                 )
 
             valor_atual_etapa = sum(
-                (i.valor_bruto_item for i in itens_dossie if i.etapa_id == etapa_id),
+                (i.valor_liquido_item for i in itens_dossie if i.etapa_id == etapa_id),
                 Decimal("0.00"),
             ).quantize(CENTAVOS, rounding=ROUND_HALF_UP)
 
-            marcos_da_etapa = [m for m in marcos_etapas if m.etapa_id == etapa_id]
+            # Não reconta na etapa pai uma subetapa que já aparece explicitamente como linha própria no contrato
+            etapas_com_sub = _expandir_etapas(etapa_id, ignorar=etapas_relevantes_ids - {etapa_id})
+            marcos_da_etapa = [m for m in marcos_etapas if m.etapa_id in etapas_com_sub]
             marcos_resumo: list[MarcoProgressoDossie_Schema] = []
             soma_pct_etapa = Decimal("0.00")
             qtd_progs_etapa = 0
+            qtd_registros_aferidos_etapa = 0
             qtd_concluidos_etapa = 0
 
             for marco in marcos_da_etapa:
@@ -571,6 +657,7 @@ class DossieMedicaoRepo:
                     for p in progressos_rows
                     if p.marco_id == marco.id and p.local_obra_id in locais_por_id
                 ]
+                qtd_registros_aferidos_etapa += len(progs_m)
                 total_loc = len(progs_m)
                 concl = sum(1 for p in progs_m if p.status == "CONCLUIDO")
                 andam = sum(1 for p in progs_m if p.status == "EM_ANDAMENTO")
@@ -580,6 +667,14 @@ class DossieMedicaoRepo:
                     for p in progs_m
                     if p.status == "CONCLUIDO" and p.local_obra_id in locais_por_id
                 ]
+                if unidades_ids and all(
+                    locais_por_id[p.local_obra_id].tipo == TipoLocal.UNIDADE for p in progs_m
+                ):
+                    unidades_faltantes = len(
+                        unidades_ids - {p.local_obra_id for p in progs_m}
+                    )
+                    nao_inic += unidades_faltantes
+                    total_loc += unidades_faltantes
                 pct_m = calcular_percentual_fisico(Decimal(concl), Decimal(total_loc))
                 qtd_progs_etapa += total_loc
                 qtd_concluidos_etapa += concl
@@ -604,7 +699,7 @@ class DossieMedicaoRepo:
             pct_financeiro_etapa = calcular_percentual_fisico(
                 valor_ant_etapa + valor_atual_etapa, valor_contr_etapa
             )
-            tem_locais_aferidos = qtd_progs_etapa > 0
+            tem_locais_aferidos = qtd_registros_aferidos_etapa > 0
             qtd_em_andamento_etapa = sum(m.em_andamento for m in marcos_resumo)
             possui_medicao_etapa = (valor_ant_etapa + valor_atual_etapa) > Decimal("0.00")
             divergencia_etapa = possui_medicao_etapa and (
@@ -1022,7 +1117,7 @@ class DossieMedicaoRepo:
             f"Em campo, foram consolidadas {len(macroetapas_lastro)} macroetapa(s) relacionadas ao contrato e "
             f"{len(evidencias_dossie)} evidência(s) fotográfica(s) vinculada(s) exclusivamente às frentes medidas"
             + (
-                f" ({evidencias_fora_escopo_count} foto(s) de outras etapas foram excluídas do anexo por estarem fora do escopo)."
+                f" ({evidencias_fora_escopo_count} foto(s) de outras etapas foram excluídas do anexo por estarem fora do escopo). "
                 if evidencias_fora_escopo_count > 0
                 else ". "
             )
@@ -1060,6 +1155,7 @@ class DossieMedicaoRepo:
                 tipologia=empreendimento.tipologia,
                 construtora_nome=empreendimento.construtora_nome,
                 previsao_entrega=empreendimento.previsao_entrega,
+                capa_url=empreendimento.capa_url,
             ),
             contrato=ContratoDossie_Schema(
                 id=contrato.id,
@@ -1106,6 +1202,7 @@ class DossieMedicaoRepo:
             macroetapas_lastro=macroetapas_lastro,
             protocolos_conformidade=protocolos_dossie,
             evidencias=evidencias_dossie,
+            evidencias_obra_galeria=evidencias_obra_galeria,
             lancamentos_financeiros=lancamentos_dossie,
             historico_eventos=eventos,
             analise_auditoria=AnaliseAuditoriaDossie_Schema(

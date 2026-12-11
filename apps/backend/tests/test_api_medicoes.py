@@ -396,6 +396,7 @@ def test_api_dossie_completo_boletim_medicao(tmp_path):
                     "objeto": "Estrutura Torre A",
                     "valor_total": "10000.00",
                     "bdi_padrao": "20.00",
+                    "data_inicio": "2026-12-01T00:00:00Z",
                 },
             )
             contrato_id = contrato.json()["id"]
@@ -642,6 +643,7 @@ def test_api_dossie_auditoria_casos_de_borda(tmp_path):
                     "objeto": "Acabamentos Torre Única",
                     "valor_total": "10000.00",
                     "bdi_padrao": "20.00",
+                    "data_inicio": "2026-12-01T00:00:00Z",
                 },
             )
             contrato_id = contrato.json()["id"]
@@ -697,7 +699,12 @@ def test_api_dossie_auditoria_casos_de_borda(tmp_path):
             )
             dossie_div = cliente.get(f"/contratos/{contrato_id}/medicoes/{bm_id}/dossie").json()
             assert dossie_div["evidencias"] == []
+            assert "capa_url" in dossie_div["empreendimento"]
+            assert len(dossie_div["evidencias_obra_galeria"]) == 1
+            assert dossie_div["evidencias_obra_galeria"][0]["arquivo_url"] == "/uploads/fundacao.jpg"
+            assert dossie_div["evidencias_obra_galeria"][0]["pertence_escopo_contrato"] is False
             assert dossie_div["analise_auditoria"]["evidencias_fora_escopo_count"] == 1
+            assert "fora do escopo). " in dossie_div["analise_auditoria"]["lastro_fisico_texto"]
             assert dossie_div["lancamentos_financeiros"] == []
             assert dossie_div["macroetapas_lastro"][0]["divergencia_fisico_financeira"] is True
             assert dossie_div["analise_auditoria"]["protocolos_aplicaveis_status"] == "NAO_APLICAVEL"
@@ -741,6 +748,233 @@ def test_api_dossie_auditoria_casos_de_borda(tmp_path):
                 if v["severidade"] == "BLOQUEANTE"
             }
             assert "COERENCIA_CRONOLOGICA" in codigos_bloqueantes
+
+            # 4) Evidência registrada em subetapa filha de Acabamentos deve entrar automaticamente no escopo
+            async def inserir_evidencia_subetapa():
+                async with factory() as s:
+                    etapa_pai = await s.get(Etapa, etapa_acab_id)
+                    assert etapa_pai is not None
+                    subetapa = Etapa(
+                        taxonomia_id=etapa_pai.taxonomia_id,
+                        parent_id=etapa_acab_id,
+                        nome="Pintura Interna",
+                        ordem=1,
+                    )
+                    s.add(subetapa)
+                    await s.flush()
+                    marco_sub = Marco(
+                        etapa_id=subetapa.id,
+                        nome="Demão final sala",
+                        ordem=1,
+                    )
+                    s.add(marco_sub)
+                    await s.flush()
+                    agora_sub = datetime.now(UTC)
+                    prog_sub = ProgressoMarco(
+                        local_obra_id=local_id,
+                        marco_id=marco_sub.id,
+                        status=ProgressStatus.CONCLUIDO.value,
+                        iniciado_em=agora_sub,
+                        concluido_em=agora_sub,
+                    )
+                    s.add(prog_sub)
+                    await s.flush()
+                    s.add(
+                        Evidencia(
+                            progresso_marco_id=prog_sub.id,
+                            local_obra_id=local_id,
+                            marco_id=marco_sub.id,
+                            arquivo_url="/uploads/acab-subetapa.jpg",
+                            descricao_tecnica="Foto em subetapa filha de Acabamentos.",
+                            capturado_em=agora_sub,
+                            capturado_por=usuario_id,
+                        )
+                    )
+                    await s.commit()
+
+            asyncio.run(inserir_evidencia_subetapa())
+            dossie_sub = cliente.get(f"/contratos/{contrato_id}/medicoes/{bm_id}/dossie").json()
+            urls_escopo = {ev["arquivo_url"] for ev in dossie_sub["evidencias"]}
+            assert "/uploads/acab-subetapa.jpg" in urls_escopo
+            assert "/uploads/fundacao.jpg" not in urls_escopo
     finally:
         app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
+
+
+def test_alinhamento_glosa_unidades_e_fuso_entre_progresso_e_dossie(tmp_path):
+    import uuid
+    from datetime import UTC, datetime, timedelta, timezone
+    from decimal import Decimal
+
+    from backend.modulos.contracts.dossie_repository import DossieMedicaoRepo, _normalizar_data
+    from backend.modulos.contracts.medicoes_repository import MedicoesRepo
+    from backend.modulos.contracts.models import Contrato, Empresa, ItemContratual
+    from backend.modulos.contracts.schema.medicoes_schema import (
+        BoletimMedicao_Create_Schema,
+        BoletimMedicao_ItensUpdate_Schema,
+        ItemBoletimMedicao_Input_Schema,
+    )
+    from backend.modulos.dominio.modelos import (
+        Etapa,
+        Evidencia,
+        LocalObra,
+        Marco,
+        ProgressoMarco,
+        Taxonomia,
+    )
+    from backend.modulos.dominio.regras import ProgressStatus, TipoLocal
+    from backend.modulos.dominio.servicos import resumir_progresso_empreendimento
+    from backend.modulos.usuarios.modelos import Usuario
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'alinhamento.db'}")
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def executar():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+        async with factory() as session:
+            user = Usuario(
+                cpf="52998224725",
+                nome="Eng",
+                sobrenome="Teste",
+                email="eng@constructo.dev",
+                senha="hash",
+                telefone="63999990000",
+                empreendimento="Obra Alinhada",
+                unidade="101",
+                papel="ADMIN",
+            )
+            emp = Empreendimento(nome="Obra Alinhada", endereco="Palmas - TO", status="EM_ANDAMENTO")
+            contratante = Empresa(
+                id=uuid.uuid4(),
+                razao_social="Alpha Ltda",
+                nome_fantasia="Alpha",
+                cnpj="12345678000199",
+                email="alpha@constructo.dev",
+                telefone="63999990001",
+                type="contratante",
+            )
+            contratada = Empresa(
+                id=uuid.uuid4(),
+                razao_social="Beta Ltda",
+                nome_fantasia="Beta",
+                cnpj="98765432000110",
+                email="beta@constructo.dev",
+                telefone="63999990002",
+                type="contratada",
+            )
+            session.add_all([user, emp, contratante, contratada])
+            await session.flush()
+
+            u1 = LocalObra(empreendimento_id=emp.id, nome="Unidade 101", tipo=TipoLocal.UNIDADE, ordem=1)
+            u2 = LocalObra(empreendimento_id=emp.id, nome="Unidade 102", tipo=TipoLocal.UNIDADE, ordem=2)
+            tax = Taxonomia(empreendimento_id=emp.id, nome="Geral")
+            session.add_all([u1, u2, tax])
+            await session.flush()
+
+            etapa = Etapa(taxonomia_id=tax.id, nome="Estrutura", ordem=1)
+            session.add(etapa)
+            await session.flush()
+
+            marco = Marco(etapa_id=etapa.id, nome="Laje", ordem=1)
+            session.add(marco)
+            await session.flush()
+
+            agora = datetime.now(UTC)
+            # Apenas u1 concluída dentre 2 unidades -> deve refletir 50% tanto no Painel quanto no Dossiê
+            prog_u1 = ProgressoMarco(
+                local_obra_id=u1.id,
+                marco_id=marco.id,
+                status=ProgressStatus.CONCLUIDO.value,
+                iniciado_em=agora,
+                concluido_em=agora,
+            )
+            session.add(prog_u1)
+            await session.flush()
+
+            # Captura em 30/11 22:00 (-03:00) -> 01/12 01:00 UTC (pertence à competência 2026-12 em UTC)
+            brt = timezone(timedelta(hours=-3))
+            captura_utc = datetime(2026, 11, 30, 22, 0, tzinfo=brt).astimezone(UTC)
+            session.add(
+                Evidencia(
+                    progresso_marco_id=prog_u1.id,
+                    local_obra_id=u1.id,
+                    marco_id=marco.id,
+                    arquivo_url="/uploads/laje-virada.jpg",
+                    capturado_em=captura_utc,
+                    capturado_por=user.id,
+                )
+            )
+
+            contrato = Contrato(
+                id=uuid.uuid4(),
+                empreendimento_id=emp.id,
+                contratante_id=contratante.id,
+                contratado_id=contratada.id,
+                descricao="Estrutura",
+                objeto="Estrutura",
+                valor_total=Decimal("1000.00"),
+                bdi_padrao=Decimal("0.00"),
+                iniciado_em=datetime(2026, 11, 1, tzinfo=UTC),
+            )
+            session.add(contrato)
+            await session.flush()
+
+            item = ItemContratual(
+                id=uuid.uuid4(),
+                contrato_id=contrato.id,
+                etapa_id=etapa.id,
+                descricao="Concreto",
+                unidade="m3",
+                quantidade=Decimal("10.0000"),
+                preco_unitario_sem_bdi=Decimal("100.00"),
+                bdi_percentual=Decimal("0.00"),
+                valor_unitario=Decimal("100.00"),
+                valor_total=Decimal("1000.00"),
+            )
+            session.add(item)
+            await session.flush()
+
+            med_repo = MedicoesRepo()
+            bm = await med_repo.criar_boletim(
+                session, contrato.id, BoletimMedicao_Create_Schema(competencia="2026-12")
+            )
+            bm = await med_repo.registrar_itens(
+                session,
+                contrato.id,
+                bm.id,
+                BoletimMedicao_ItensUpdate_Schema(
+                    itens=[
+                        ItemBoletimMedicao_Input_Schema(
+                            item_contratual_id=item.id,
+                            quantidade_medida=Decimal("5.0000"),
+                            valor_glosa_item=Decimal("100.00"),
+                        )
+                    ]
+                ),
+            )
+            await med_repo.enviar_analise(session, contrato.id, bm.id)
+            await med_repo.aprovar_boletim(session, contrato.id, bm.id)
+            await session.commit()
+
+            progresso = await resumir_progresso_empreendimento(session, emp.id, contrato_id=contrato.id)
+            dossie = await DossieMedicaoRepo().montar_dossie(session, contrato.id, bm.id)
+
+            # Glosa de R$ 100 sobre bruto de R$ 500 -> valor medido único = R$ 400 em Painel e Dossiê
+            assert progresso["valor_medido"] == Decimal("400.00")
+            assert progresso["macroetapas"][0]["valor_medido"] == Decimal("400.00")
+            assert dossie.contrato.valor_medido_acumulado == Decimal("400.00")
+            assert dossie.macroetapas_lastro[0].valor_medido_atual_etapa == Decimal("400.00")
+
+            # Avanço físico alinhado (1 de 2 unidades = 50%) e competência normalizada para UTC
+            assert dossie.macroetapas_lastro[0].percentual_fisico_etapa == Decimal("50.00")
+            assert dossie.macroetapas_lastro[0].marcos[0].total_locais == 2
+            assert dossie.evidencias[0].na_competencia is True
+            assert _normalizar_data(datetime(2026, 11, 30, 22, 0, tzinfo=brt)).strftime("%Y-%m") == "2026-12"
+
+    try:
+        asyncio.run(executar())
+    finally:
         asyncio.run(engine.dispose())

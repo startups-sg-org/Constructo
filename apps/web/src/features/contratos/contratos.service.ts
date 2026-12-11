@@ -6,6 +6,8 @@ import {
 } from "@constructo/shared";
 
 import { apiRequest, type ServiceRequestOptions } from "../../services/api";
+import { resolverFotoEstagioAtualObra } from "../empreendimentos/resolverFotoEstagioObra";
+import { ehUrlImagem, resolverUrlEvidencia } from "../evidencias/evidencias.service";
 
 export { compararDecimal4, decimalParaEscala };
 
@@ -496,6 +498,7 @@ export type BoletimMedicaoDossie = {
         tipologia: string | null;
         construtora_nome: string | null;
         previsao_entrega: string | null;
+        capa_url?: string | null;
     };
     contrato: {
         id: string;
@@ -526,6 +529,7 @@ export type BoletimMedicaoDossie = {
     macroetapas_lastro: MacroetapaLastroDossie[];
     protocolos_conformidade: ProtocoloConformidadeDossie[];
     evidencias: EvidenciaDossie[];
+    evidencias_obra_galeria?: EvidenciaDossie[];
     lancamentos_financeiros: LancamentoDossie[];
     historico_eventos: EventoTimelineDossie[];
     analise_auditoria: {
@@ -564,4 +568,29 @@ export function obterDossieBoletimMedicao(
         `/contratos/${contratoId}/medicoes/${boletimId}/dossie`,
         { signal: options?.signal },
     );
+}
+
+/**
+ * Resolve sempre uma foto da obra para ilustrar a capa do PDF de medição:
+ * 1) primeira evidência do escopo medido;
+ * 2) registro visual geral da obra (`evidencias_obra_galeria`);
+ * 3) capa do empreendimento (`capa_url`) ou foto representativa padrão.
+ */
+export function resolverCapaDossiePdf(dossie: BoletimMedicaoDossie): string {
+    const fotoEscopo = dossie.evidencias.find(
+        (item) => Boolean(item.arquivo_url) && ehUrlImagem(item.arquivo_url),
+    );
+    if (fotoEscopo) {
+        return resolverUrlEvidencia(fotoEscopo.arquivo_url);
+    }
+    const fotoGaleria = (dossie.evidencias_obra_galeria ?? []).find(
+        (item) => Boolean(item.arquivo_url) && ehUrlImagem(item.arquivo_url),
+    );
+    if (fotoGaleria) {
+        return resolverUrlEvidencia(fotoGaleria.arquivo_url);
+    }
+    return resolverFotoEstagioAtualObra({
+        empreendimentoId: dossie.empreendimento.id,
+        capaUrl: dossie.empreendimento.capa_url,
+    }).url;
 }

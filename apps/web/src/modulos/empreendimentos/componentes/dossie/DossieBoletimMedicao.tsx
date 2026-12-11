@@ -10,9 +10,9 @@ import {
     faturarBoletimMedicao,
     formatarCnpj,
     formatarMoedaDecimal,
+    resolverCapaDossiePdf,
     type StatusBoletim,
 } from "../../../../features/contratos/contratos.service";
-import { resolverUrlEvidencia } from "../../../../features/evidencias/evidencias.service";
 import {
     formatarCompetenciaMMYYYY,
     ROTULOS_CATEGORIA_DRE,
@@ -147,9 +147,7 @@ export default function DossieBoletimMedicao() {
                             void baixarPdf(
                                 () => buildDossieBoletimReport(dossie, { parecerGestor }),
                                 {
-                                    coverPhotoUrl: evidencias[0]
-                                        ? resolverUrlEvidencia(evidencias[0].arquivo_url)
-                                        : undefined,
+                                    coverPhotoUrl: resolverCapaDossiePdf(dossie),
                                 },
                             )
                         }
@@ -795,9 +793,12 @@ export default function DossieBoletimMedicao() {
 
             {/* 7. Anexo Fotográfico Evidencial */}
             <DossieAnexoFotografico
+                empreendimentoId={empreendimento.id}
                 evidencias={evidencias}
                 competencia={boletim.competencia}
                 evidenciasForaEscopoCount={analise_auditoria.evidencias_fora_escopo_count}
+                evidenciasObraGaleria={dossie.evidencias_obra_galeria ?? []}
+                capaUrl={empreendimento.capa_url}
             />
 
             {/* 8. Conciliação Financeira, Linha do Tempo & Quadro de Homologação */}

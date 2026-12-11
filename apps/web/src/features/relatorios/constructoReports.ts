@@ -9,7 +9,8 @@ import {
     type ProgressoEmpreendimento,
     type StatusBoletim,
 } from "../contratos/contratos.service";
-import { resolverUrlEvidencia } from "../evidencias/evidencias.service";
+import { resolverFotoEstagioAtualObra } from "../empreendimentos/resolverFotoEstagioObra";
+import { ehUrlImagem, resolverUrlEvidencia } from "../evidencias/evidencias.service";
 import {
     formatarCompetenciaCurta,
     formatarCompetenciaMMYYYY,
@@ -112,6 +113,7 @@ export function buildDossieBoletimReport(
         macroetapas_lastro: macroetapas,
         protocolos_conformidade: protocolos,
         evidencias,
+        evidencias_obra_galeria: galeriaObra = [],
         lancamentos_financeiros: lancamentos,
         historico_eventos: historico,
         analise_auditoria: auditoria,
@@ -647,8 +649,15 @@ export function buildDossieBoletimReport(
     }
 
     // 6. Anexo Fotográfico de Campo
-    if (evidencias.length > 0) {
-        const fotos: PhotoEvidenceItem[] = evidencias.slice(0, 18).map((ev) => ({
+    const evidenciasImagem = evidencias.filter(
+        (ev) => Boolean(ev.arquivo_url) && ehUrlImagem(ev.arquivo_url),
+    );
+    const galeriaObraImagem = galeriaObra.filter(
+        (ev) => Boolean(ev.arquivo_url) && ehUrlImagem(ev.arquivo_url),
+    );
+
+    if (evidenciasImagem.length > 0) {
+        const fotos: PhotoEvidenceItem[] = evidenciasImagem.slice(0, 18).map((ev) => ({
             url: resolverUrlEvidencia(ev.arquivo_url),
             badge: ev.anterior_ao_contrato
                 ? "ANTERIOR AO CONTRATO"
@@ -677,6 +686,54 @@ export function buildDossieBoletimReport(
                 items: fotos.slice(i, i + porPagina),
             });
         }
+    } else {
+        const fotosGeraisObra: PhotoEvidenceItem[] =
+            galeriaObraImagem.length > 0
+                ? galeriaObraImagem.slice(0, 6).map((ev) => ({
+                      url: resolverUrlEvidencia(ev.arquivo_url),
+                      badge: "REGISTRO DA OBRA",
+                      title: `${ev.etapa_nome} • ${ev.marco_nome}`,
+                      subtitle:
+                          ev.descricao_tecnica ||
+                          ev.item_protocolo_nome ||
+                          "Registro visual do empreendimento (outra frente/etapa)",
+                      meta: `${ev.local_nome} • ${ev.responsavel_nome} • ${formatarDataHoraPt(ev.capturado_em)}`,
+                  }))
+                : [
+                      (() => {
+                          const fotoEstagio = resolverFotoEstagioAtualObra({
+                              empreendimentoId: empreendimento.id,
+                              capaUrl: empreendimento.capa_url,
+                          });
+                          return {
+                              url: fotoEstagio.url,
+                              badge:
+                                  fotoEstagio.origem === "capa"
+                                      ? "CAPA DA OBRA"
+                                      : "PANORAMA DA OBRA",
+                              title: empreendimento.nome,
+                              subtitle:
+                                  fotoEstagio.legenda ??
+                                  "Panorama visual representativo do empreendimento",
+                              meta: `${empreendimento.cidade_uf ?? empreendimento.endereco ?? "Obra em acompanhamento"} • Status: ${empreendimento.status}`,
+                          };
+                      })(),
+                  ];
+
+        flow.nextPage("Registro Visual da Obra");
+        flow.add({
+            id: "bm-fotos-obra-1",
+            kind: "photos",
+            title: "Registro Visual do Empreendimento (Fora do Escopo Medido)",
+            subtitle:
+                galeriaObraImagem.length > 0
+                    ? `Sem fotos vinculadas às macroetapas deste contrato — exibindo ${fotosGeraisObra.length} registro(s) geral(is) da obra para contextualização`
+                    : "Sem evidências fotográficas vinculadas às macroetapas deste contrato — exibindo registro visual do empreendimento",
+            source: "Registros Gerais da Obra • Constructo",
+            layout: "full",
+            columns: 2,
+            items: fotosGeraisObra,
+        });
     }
 
     // 7. Conciliação Financeira do Contrato, Timeline e Homologação
@@ -823,13 +880,14 @@ export function buildDossieBoletimReport(
     });
 
     const checksOk = auditoria.verificacoes.filter((v) => v.aprovado).length;
-    const evidenciasFoto = evidencias.find((e) => Boolean(e.arquivo_url));
+    const evidenciasFoto = evidenciasImagem[0];
+    const fotoGaleria = galeriaObraImagem[0];
 
     const secPages = flow.build();
     return {
         filename: `dossie-${bmLabel.toLowerCase()}-${slugArquivo(empreendimento.nome)}.pdf`,
         palette: CONSTRUCTO_PALETTES.dossie,
-        requireAllPhotos: evidencias.length > 0,
+        requireAllPhotos: evidenciasImagem.length > 0,
         cover: {
             module: "Boletim de Medição • Dossiê de Auditoria",
             title: `Boletim de Medição ${bmLabel}`,
@@ -838,7 +896,9 @@ export function buildDossieBoletimReport(
             period: `Valor Global Contratual: ${formatarMoedaDecimal(contrato.valor_total)} • Execução: ${contrato.percentual_executado}%`,
             photoCaption: evidenciasFoto
                 ? `${empreendimento.nome} — ${evidenciasFoto.etapa_nome}`
-                : empreendimento.nome,
+                : fotoGaleria
+                  ? `${empreendimento.nome} — ${fotoGaleria.etapa_nome}`
+                  : empreendimento.nome,
             stats: [
                 {
                     label: "Valor Líquido",
@@ -893,6 +953,7 @@ export interface EntradaRelatorioPainelObra {
     regime: RegimeFinanceiro;
     etapaFiltroNome: string;
     contratoFiltroNome: string;
+    fotosObra?: PhotoEvidenceItem[];
     graficosCapturados?: Array<{
         titulo: string;
         subtitulo?: string;
@@ -918,6 +979,7 @@ export function buildPainelObraReport(
         regime,
         etapaFiltroNome,
         contratoFiltroNome,
+        fotosObra,
     } = input;
 
     const regimeLabel = regime === "competencia" ? "Competência" : "Caixa";
@@ -946,7 +1008,7 @@ export function buildPainelObraReport(
         data: {
             label: "Avanço Físico Global da Obra",
             value: `${pctFisico}%`,
-            note: `${progresso?.concluidos ?? 0} de ${progresso?.total ?? 0} marcos concluídos • ${contratos.length} contrato(s) e ${boletins.length} boletim(ns) no recorte`,
+            note: `${progresso?.concluidos ?? 0} de ${progresso?.total ?? 0} marcos concluídos • ${contratos.length} contrato(s) e ${boletins.length} boletim(ns) no recorte${filtroEtapaAtivo ? " (Receita/Margem refletem DRE do contrato/obra)" : ""}`,
             breakdown: [
                 {
                     label: "Custo / Executado",
@@ -1142,7 +1204,7 @@ export function buildPainelObraReport(
             if (!statusMedidos.has(b.status)) continue;
             medidoPorContrato.set(
                 b.contrato_id,
-                (medidoPorContrato.get(b.contrato_id) ?? 0) + num(b.valor_bruto),
+                (medidoPorContrato.get(b.contrato_id) ?? 0) + (num(b.valor_bruto) - num(b.valor_glosa)),
             );
         }
 
@@ -1230,6 +1292,20 @@ export function buildPainelObraReport(
             ]),
             20,
         ).forEach((sec) => flow.add(sec, "Contratos, Medições e DRE"));
+    }
+
+    if (fotosObra && fotosObra.length > 0) {
+        flow.nextPage("Registro Fotográfico da Obra");
+        flow.add({
+            id: "painel-fotos-obra",
+            kind: "photos",
+            title: `Registro Fotográfico da Obra (${Math.min(6, fotosObra.length)} registros)`,
+            subtitle: "Acompanhamento visual recente das frentes de serviço e marcos da obra",
+            source: "Diário Visual Constructo",
+            layout: "full",
+            columns: 2,
+            items: fotosObra.slice(0, 6),
+        });
     }
 
     const geradoEm = new Date().toLocaleString("pt-BR");
