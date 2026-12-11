@@ -1539,7 +1539,12 @@ async def _resumir_financeiro_empreendimento(
     )
 
     stmt_medido = (
-        select(func.coalesce(func.sum(BoletimMedicao.valor_bruto), Decimal("0.00")))
+        select(
+            func.coalesce(
+                func.sum(BoletimMedicao.valor_bruto - BoletimMedicao.valor_glosa),
+                Decimal("0.00"),
+            )
+        )
         .join(Contrato, BoletimMedicao.contrato_id == Contrato.id)
         .where(
             Contrato.empreendimento_id == empreendimento_id,
@@ -1611,7 +1616,10 @@ async def _resumir_financeiro_por_etapa(
     stmt_medido = (
         select(
             ItemContratual.etapa_id,
-            func.coalesce(func.sum(ItemBoletimMedicao.valor_bruto_item), Decimal("0.00")),
+            func.coalesce(
+                func.sum(ItemBoletimMedicao.valor_bruto_item - ItemBoletimMedicao.valor_glosa_item),
+                Decimal("0.00"),
+            ),
         )
         .join(ItemContratual, ItemBoletimMedicao.item_contratual_id == ItemContratual.id)
         .join(BoletimMedicao, ItemBoletimMedicao.boletim_id == BoletimMedicao.id)

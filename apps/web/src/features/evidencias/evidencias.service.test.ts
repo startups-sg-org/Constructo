@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { API_URL } from "../../services/api";
 import {
+    ehUrlImagem,
     listarEvidencias,
     resolverUrlEvidencia,
 } from "./evidencias.service";
@@ -39,10 +40,14 @@ describe("serviço de evidências", () => {
         );
     });
 
-    it("resolve URLs relativas de arquivos contra a API", () => {
+    it("resolve URLs relativas de arquivos contra a API e preserva assets estáticos /images/", () => {
         expect(resolverUrlEvidencia("/uploads/foto.jpg"))
             .toBe(`${API_URL}/uploads/foto.jpg`);
+        expect(resolverUrlEvidencia("/images/obra-horizon.jpg"))
+            .toBe("/images/obra-horizon.jpg");
         expect(resolverUrlEvidencia("https://cdn.example/foto.jpg"))
             .toBe("https://cdn.example/foto.jpg");
+        expect(ehUrlImagem("/uploads/foto.webp")).toBe(true);
+        expect(ehUrlImagem("/uploads/laudo.pdf")).toBe(false);
     });
 });

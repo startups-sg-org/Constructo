@@ -118,6 +118,7 @@ class EmpreendimentoDossie_Schema(BaseModel):
     tipologia: str | None = None
     construtora_nome: str | None = None
     previsao_entrega: str | None = None
+    capa_url: str | None = None
 
 
 class EmpresaDossie_Schema(BaseModel):
@@ -308,6 +309,7 @@ class BoletimMedicao_Dossie_Schema(BaseModel):
         default_factory=list
     )
     evidencias: list[EvidenciaDossie_Schema] = Field(default_factory=list)
+    evidencias_obra_galeria: list[EvidenciaDossie_Schema] = Field(default_factory=list)
     lancamentos_financeiros: list[LancamentoDossie_Schema] = Field(default_factory=list)
     historico_eventos: list[EventoTimelineDossie_Schema] = Field(default_factory=list)
     analise_auditoria: AnaliseAuditoriaDossie_Schema

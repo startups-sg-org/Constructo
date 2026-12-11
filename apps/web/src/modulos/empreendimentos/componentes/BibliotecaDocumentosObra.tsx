@@ -11,9 +11,14 @@ import {
     listarBoletinsMedicao,
     listarContratosEmpreendimento,
     obterDossieBoletimMedicao,
+    resolverCapaDossiePdf,
     type BoletimMedicao,
     type ContratoResumo,
 } from "../../../features/contratos/contratos.service";
+import {
+    resolverFotoEstagioAtualObra,
+    type FotoEstagioObra,
+} from "../../../features/empreendimentos/resolverFotoEstagioObra";
 import {
     listarProtocolosRecentes,
     resolverUrlEvidencia,
@@ -33,6 +38,7 @@ import { formatarDataEmpreendimento } from "./empreendimentoFormatters";
 type BibliotecaDocumentosObraProps = {
     empreendimento: Empreendimento;
     evidencias: Evidencia[];
+    fotoEstagio?: FotoEstagioObra | null;
 };
 
 type CategoriaDocumento = "TODOS" | "MEDICAO" | "CONTRATO" | "EVIDENCIA" | "PROTOCOLO";
@@ -81,6 +87,7 @@ const PALETAS_CAPA = {
 export default function BibliotecaDocumentosObra({
     empreendimento,
     evidencias,
+    fotoEstagio = null,
 }: BibliotecaDocumentosObraProps) {
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
     const navigate = useNavigate();
@@ -245,12 +252,16 @@ export default function BibliotecaDocumentosObra({
                     doc.boletimId,
                 );
                 await gerarEBaixarRelatorioPdf(buildDossieBoletimReport(dossie), {
-                    coverPhotoUrl: dossie.evidencias[0]
-                        ? resolverUrlEvidencia(dossie.evidencias[0].arquivo_url)
-                        : undefined,
+                    coverPhotoUrl: resolverCapaDossiePdf(dossie),
                 });
                 return;
             }
+            const capaDocUrl =
+                fotoEstagio?.url ??
+                resolverFotoEstagioAtualObra({
+                    empreendimentoId: empreendimento.id,
+                    evidencias,
+                }).url;
             await gerarEBaixarRelatorioPdf(
                 buildDocumentoBibliotecaReport({
                     id: doc.id,
@@ -262,6 +273,7 @@ export default function BibliotecaDocumentosObra({
                     descricaoCompleta: doc.descricaoCompleta,
                     empreendimentoNome: empreendimento.nome,
                 }),
+                { coverPhotoUrl: capaDocUrl },
             );
         } finally {
             setBaixandoId(null);

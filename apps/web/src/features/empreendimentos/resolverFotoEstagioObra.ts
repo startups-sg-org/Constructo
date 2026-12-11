@@ -1,6 +1,5 @@
 import type { Evidencia } from "../../modulos/evidencias/types";
-import { resolverUrlEvidencia } from "../evidencias/evidencias.service";
-import { API_URL } from "../../services/api";
+import { ehUrlImagem, resolverUrlEvidencia } from "../evidencias/evidencias.service";
 
 const FOTOS_PADRAO_OBRA = [
     "/images/obra-horizon.jpg",
@@ -19,10 +18,6 @@ export type FotoEstagioObra = {
     legenda: string | null;
     capturadoEm: string | null;
 };
-
-function ehUrlImagem(url: string): boolean {
-    return /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(url) || url.startsWith("data:image/");
-}
 
 /**
  * Resolve a fotografia do estágio atual da construção priorizando a evidência
@@ -57,11 +52,8 @@ export function resolverFotoEstagioAtualObra({
     }
 
     if (capaUrl && capaUrl.trim()) {
-        const normalizada = capaUrl.startsWith("/uploads/")
-            ? `${API_URL}${capaUrl}`
-            : capaUrl;
         return {
-            url: normalizada,
+            url: resolverUrlEvidencia(capaUrl.trim()),
             origem: "capa",
             legenda: "Capa do empreendimento",
             capturadoEm: null,

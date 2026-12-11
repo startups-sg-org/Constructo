@@ -297,6 +297,8 @@ export default function DetalhesEmpreendimento() {
                     <div role="tabpanel" aria-label="Painel analítico da obra">
                         <PainelAnaliticoObra
                             empreendimento={empreendimento}
+                            fotoEstagio={fotoEstagio}
+                            evidencias={evidencias}
                             progresso={progresso}
                             resumoEstrutura={resumoEstrutura}
                             taxonomia={taxonomia}
@@ -313,6 +315,7 @@ export default function DetalhesEmpreendimento() {
                         <BibliotecaDocumentosObra
                             empreendimento={empreendimento}
                             evidencias={evidencias}
+                            fotoEstagio={fotoEstagio}
                         />
                     </div>
                 )}

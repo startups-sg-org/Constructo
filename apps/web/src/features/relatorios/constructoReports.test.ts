@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     formatarCnpj,
     formatarDataHoraSegura,
+    resolverCapaDossiePdf,
     type BoletimMedicaoDossie,
 } from "../contratos/contratos.service";
 import {
@@ -540,6 +541,90 @@ describe("motor editorial de relatórios PDF Constructo", () => {
         doc.setFontSize(8);
         for (const linha of linhasCorpo) {
             expect(doc.getTextWidth(linha.texto)).toBeLessThanOrEqual(innerW - 22 + 0.5);
+        }
+    });
+
+    it("sempre inclui seção fotográfica e capa representativa no dossiê mesmo sem evidências no escopo", () => {
+        const dossieComGaleria = criarDossieTeste();
+        dossieComGaleria.evidencias_obra_galeria = dossieComGaleria.evidencias.map((ev) => ({
+            ...ev,
+            etapa_nome: "Fundação",
+            arquivo_url: "/uploads/fundacao-geral.jpg",
+            pertence_escopo_contrato: false,
+        }));
+        dossieComGaleria.evidencias = [];
+
+        const specGaleria = buildDossieBoletimReport(dossieComGaleria);
+        expect(specGaleria.requireAllPhotos).toBe(false);
+        const photoSectionsGaleria = specGaleria.pages
+            .flatMap((p) => p.sections)
+            .filter((s) => s.kind === "photos");
+        expect(photoSectionsGaleria).toHaveLength(1);
+        expect(photoSectionsGaleria[0]?.items[0]?.badge).toBe("REGISTRO DA OBRA");
+        expect(resolverCapaDossiePdf(dossieComGaleria)).toContain("/uploads/fundacao-geral.jpg");
+
+        const dossieSemNenhumaFoto = criarDossieTeste();
+        dossieSemNenhumaFoto.evidencias = [];
+        dossieSemNenhumaFoto.evidencias_obra_galeria = [];
+        dossieSemNenhumaFoto.empreendimento.capa_url = "/uploads/capa-edificio.jpg";
+
+        const specCapa = buildDossieBoletimReport(dossieSemNenhumaFoto);
+        const photoSectionsCapa = specCapa.pages
+            .flatMap((p) => p.sections)
+            .filter((s) => s.kind === "photos");
+        expect(photoSectionsCapa).toHaveLength(1);
+        expect(photoSectionsCapa[0]?.items[0]?.url).toContain("/uploads/capa-edificio.jpg");
+        expect(photoSectionsCapa[0]?.items[0]?.badge).toBe("CAPA DA OBRA");
+        expect(resolverCapaDossiePdf(dossieSemNenhumaFoto)).toContain("/uploads/capa-edificio.jpg");
+
+        // Evidência que não é imagem (.pdf) deve ser ignorada em favor da imagem de capa estática (/images/)
+        const dossieSomentePdf = criarDossieTeste();
+        dossieSomentePdf.evidencias = dossieSomentePdf.evidencias.map((ev) => ({
+            ...ev,
+            arquivo_url: "/uploads/ficha-tecnica.pdf",
+        }));
+        dossieSomentePdf.empreendimento.capa_url = "/images/obra-horizon.jpg";
+        const specPdf = buildDossieBoletimReport(dossieSomentePdf);
+        expect(specPdf.requireAllPhotos).toBe(false);
+        expect(resolverCapaDossiePdf(dossieSomentePdf)).toBe("/images/obra-horizon.jpg");
+    });
+
+    it("inclui seção de Registro Fotográfico da Obra no relatório do Painel quando fotosObra é informado", () => {
+        const spec = buildPainelObraReport({
+            empreendimento: {
+                id: 1,
+                nome: "Residencial Vitória",
+                endereco: "Palmas - TO",
+                status: "EM_ANDAMENTO",
+                criado_em: "2026-01-01T00:00:00Z",
+                atualizado_em: "2026-01-01T00:00:00Z",
+            },
+            progresso: null,
+            dre: null,
+            evolucao: [],
+            contratos: [],
+            boletins: [],
+            regime: "competencia",
+            etapaFiltroNome: "Todas as macroetapas",
+            contratoFiltroNome: "Todos os contratos",
+            fotosObra: [
+                {
+                    url: "https://cdn.constructo.test/obra-1.jpg",
+                    badge: "CAMPO",
+                    title: "Estrutura Pavimento 3",
+                    subtitle: "Concretagem concluída",
+                    meta: "Torre A • Eng. Marcos",
+                },
+            ],
+        });
+
+        const secaoFotos = spec.pages
+            .flatMap((p) => p.sections)
+            .find((s) => s.id === "painel-fotos-obra");
+        expect(secaoFotos).toBeDefined();
+        expect(secaoFotos?.kind).toBe("photos");
+        if (secaoFotos?.kind === "photos") {
+            expect(secaoFotos.items).toHaveLength(1);
         }
     });
 });
