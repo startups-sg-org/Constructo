@@ -396,6 +396,9 @@ def test_api_dossie_completo_boletim_medicao(tmp_path):
                     "objeto": "Estrutura Torre A",
                     "valor_total": "10000.00",
                     "bdi_padrao": "20.00",
+                    # Início fixo, anterior à foto de 10/12/2026: sem ele o contrato
+                    # começa "agora" e o teste quebra conforme a data em que roda.
+                    "data_inicio": "2026-12-01T08:00:00Z",
                 },
             )
             contrato_id = contrato.json()["id"]

@@ -15,7 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 from sqlalchemy.types import TypeDecorator
 
 from backend.banco_de_dados.connections.database_postgres import Base
@@ -26,6 +26,25 @@ from .regras import ProgressStatus, TipoLocal
 if TYPE_CHECKING:
     from backend.modulos.evidencias.modulos import ArquivoEvidencia, ProtocoloEvidencia
     from backend.modulos.usuarios.modelos import Usuario
+
+PESO_PADRAO = Decimal("1.00")
+PERCENTUAL_ZERO = Decimal("0.00")
+PERCENTUAL_TOTAL = Decimal("100.00")
+
+
+def percentual_coerente_com_status(status: str, percentual: Decimal | None) -> Decimal:
+    """Ajusta o percentual ao status, espelhando ck_progressos_estado_percentual.
+
+    NAO_INICIADO fixa 0, CONCLUIDO fixa 100 e EM_ANDAMENTO preserva um percentual
+    parcial já informado (voltando a 0 quando ausente ou herdado de uma conclusão).
+    """
+    if status == ProgressStatus.CONCLUIDO:
+        return PERCENTUAL_TOTAL
+    if status == ProgressStatus.EM_ANDAMENTO and percentual is not None:
+        valor = Decimal(percentual)
+        if PERCENTUAL_ZERO <= valor < PERCENTUAL_TOTAL:
+            return valor
+    return PERCENTUAL_ZERO
 
 
 class TipoLocalBanco(TypeDecorator[TipoLocal]):
@@ -157,6 +176,7 @@ class Etapa(Base):
         ),
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="ck_etapas_sem_auto_pai"),
         CheckConstraint("ordem >= 0", name="ck_etapas_ordem"),
+        CheckConstraint("peso > 0", name="ck_etapas_peso_positivo"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     taxonomia_id: Mapped[int] = mapped_column(
@@ -167,12 +187,18 @@ class Etapa(Base):
     descricao_tecnica: Mapped[str | None] = mapped_column(Text)
     descricao_cliente: Mapped[str | None] = mapped_column(Text)
     ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    peso: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2), nullable=False, default=PESO_PADRAO, server_default="1.00"
+    )
     taxonomia: Mapped[Taxonomia] = relationship(back_populates="etapas")
 
 
 class Marco(Base):
     __tablename__ = "marcos"
-    __table_args__ = (CheckConstraint("ordem >= 0", name="ck_marcos_ordem"),)
+    __table_args__ = (
+        CheckConstraint("ordem >= 0", name="ck_marcos_ordem"),
+        CheckConstraint("peso > 0", name="ck_marcos_peso_positivo"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     etapa_id: Mapped[int] = mapped_column(
         ForeignKey("etapas.id", ondelete="RESTRICT"), nullable=False, index=True
@@ -181,6 +207,9 @@ class Marco(Base):
     descricao_tecnica: Mapped[str | None] = mapped_column(Text)
     descricao_cliente: Mapped[str | None] = mapped_column(Text)
     ordem: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    peso: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2), nullable=False, default=PESO_PADRAO, server_default="1.00"
+    )
     progressos_marco: Mapped[list["ProgressoMarco"]] = relationship(back_populates="marco")
     protocolos_evidencia: Mapped[list["ProtocoloEvidencia"]] = relationship(
         "ProtocoloEvidencia", back_populates="marco"
@@ -207,6 +236,16 @@ class ProgressoMarco(Base):
             "(status = 'CONCLUIDO' AND iniciado_em IS NOT NULL AND concluido_em IS NOT NULL)",
             name="ck_progressos_estado_datas",
         ),
+        CheckConstraint(
+            "percentual_execucao >= 0 AND percentual_execucao <= 100",
+            name="ck_progressos_percentual_intervalo",
+        ),
+        CheckConstraint(
+            "(status = 'NAO_INICIADO' AND percentual_execucao = 0) OR "
+            "(status = 'EM_ANDAMENTO' AND percentual_execucao >= 0 AND percentual_execucao < 100) OR "
+            "(status = 'CONCLUIDO' AND percentual_execucao = 100)",
+            name="ck_progressos_estado_percentual",
+        ),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     local_obra_id: Mapped[int] = mapped_column(
@@ -220,6 +259,9 @@ class ProgressoMarco(Base):
     )
     iniciado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    percentual_execucao: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=PERCENTUAL_ZERO, server_default="0.00"
+    )
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -228,6 +270,11 @@ class ProgressoMarco(Base):
     )
     local_obra: Mapped[LocalObra] = relationship(back_populates="progressos_marco")
     marco: Mapped[Marco] = relationship(back_populates="progressos_marco")
+
+    @validates("status")
+    def _sincronizar_percentual_com_status(self, _chave: str, status: str) -> str:
+        self.percentual_execucao = percentual_coerente_com_status(status, self.percentual_execucao)
+        return status
 
 
 class HistoricoProgressoMarco(Base):
@@ -238,6 +285,12 @@ class HistoricoProgressoMarco(Base):
     )
     status_anterior: Mapped[ProgressStatus] = mapped_column(String(20), nullable=False)
     status_novo: Mapped[ProgressStatus] = mapped_column(String(20), nullable=False)
+    percentual_anterior: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=PERCENTUAL_ZERO, server_default="0.00"
+    )
+    percentual_novo: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=PERCENTUAL_ZERO, server_default="0.00"
+    )
     alterado_por: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False, index=True
     )
@@ -245,6 +298,16 @@ class HistoricoProgressoMarco(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
     observacao: Mapped[str | None] = mapped_column(Text)
+
+    @validates("status_anterior")
+    def _sincronizar_percentual_anterior(self, _chave: str, status: str) -> str:
+        self.percentual_anterior = percentual_coerente_com_status(status, self.percentual_anterior)
+        return status
+
+    @validates("status_novo")
+    def _sincronizar_percentual_novo(self, _chave: str, status: str) -> str:
+        self.percentual_novo = percentual_coerente_com_status(status, self.percentual_novo)
+        return status
 
 
 class Evidencia(Base):
