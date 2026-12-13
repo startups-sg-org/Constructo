@@ -226,6 +226,7 @@ class EtapaCriar(BaseModel):
     parent_id: int | None = None
     nome: str = Field(min_length=1, max_length=200)
     ordem: int = Field(default=0, ge=0)
+    peso: Decimal = Field(default=Decimal("1.00"), gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -249,6 +250,7 @@ class EtapaAtualizar(BaseModel):
     parent_id: int | None = None
     nome: str | None = Field(default=None, min_length=1, max_length=200)
     ordem: int | None = Field(default=None, ge=0)
+    peso: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -269,6 +271,13 @@ class EtapaAtualizar(BaseModel):
             return None
         return valor.strip() or None
 
+    @field_validator("peso")
+    @classmethod
+    def rejeitar_peso_nulo(cls, peso: Decimal | None) -> Decimal:
+        if peso is None:
+            raise ValueError("Peso não pode ser nulo")
+        return peso
+
 
 class EtapaLer(Leitura, EtapaCriar):
     pass
@@ -278,6 +287,7 @@ class EtapaTaxonomiaCriar(BaseModel):
     parent_id: int | None = None
     nome: str = Field(min_length=1, max_length=200)
     ordem: int = Field(default=0, ge=0)
+    peso: Decimal = Field(default=Decimal("1.00"), gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -427,6 +437,7 @@ class MarcoCriar(BaseModel):
     etapa_id: int
     nome: str = Field(min_length=1, max_length=200)
     ordem: int = Field(default=0, ge=0)
+    peso: Decimal = Field(default=Decimal("1.00"), gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -449,6 +460,7 @@ class MarcoCriar(BaseModel):
 class MarcoAtualizar(BaseModel):
     nome: str | None = Field(default=None, min_length=1, max_length=200)
     ordem: int | None = Field(default=None, ge=0)
+    peso: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -469,6 +481,13 @@ class MarcoAtualizar(BaseModel):
             return None
         return valor.strip() or None
 
+    @field_validator("peso")
+    @classmethod
+    def rejeitar_peso_nulo(cls, peso: Decimal | None) -> Decimal:
+        if peso is None:
+            raise ValueError("Peso não pode ser nulo")
+        return peso
+
 
 class MarcoLer(Leitura, MarcoCriar):
     protocolo_evidencia_id: int | None = None
@@ -477,6 +496,7 @@ class MarcoLer(Leitura, MarcoCriar):
 class MarcoEtapaCriar(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     ordem: int = Field(default=0, ge=0)
+    peso: Decimal = Field(default=Decimal("1.00"), gt=0, max_digits=8, decimal_places=2)
     descricao_tecnica: str | None = None
     descricao_cliente: str | None = None
 
@@ -503,6 +523,7 @@ class ProgressoMarcoCriar(BaseModel):
 
 class ProgressoMarcoLer(Leitura, ProgressoMarcoCriar):
     status: ProgressStatus
+    percentual_execucao: Decimal = Field(ge=0, le=100)
     iniciado_em: datetime | None
     concluido_em: datetime | None
     criado_em: datetime
@@ -525,6 +546,8 @@ class HistoricoProgressoMarcoLer(Leitura):
     progresso_marco_id: int
     status_anterior: ProgressStatus
     status_novo: ProgressStatus
+    percentual_anterior: Decimal = Field(ge=0, le=100)
+    percentual_novo: Decimal = Field(ge=0, le=100)
     alterado_por: int
     alterado_em: datetime
     observacao: str | None = None
