@@ -25,6 +25,7 @@ from backend.modulos.dominio.esquemas import (
     MarcoEtapaCriar,
     ProgressoMarcoCriar,
     ProgressoMarcoLer,
+    TaxonomiaPersonalizar,
 )
 from backend.modulos.dominio.modelos import (
     Empreendimento,
@@ -44,6 +45,7 @@ from backend.modulos.dominio.servicos import (
     criar_local,
     criar_marco,
     criar_progresso,
+    personalizar_taxonomia,
 )
 from backend.modulos.usuarios.modelos import Usuario
 
@@ -133,6 +135,58 @@ def test_pesos_padrao_e_configuraveis():
     asyncio.run(executar())
 
 
+def test_personalizar_taxonomia_preserva_pesos():
+    async def executar():
+        engine, factory = await cenario()
+        try:
+            async with factory() as session:
+                _, taxonomia, etapa, marco, _ = await popular(session)
+                etapa.peso = Decimal("5.00")
+                marco.peso = Decimal("3.25")
+                filha = await criar_etapa(
+                    session,
+                    EtapaCriar(
+                        taxonomia_id=taxonomia.id,
+                        parent_id=etapa.id,
+                        nome="Fundação",
+                        peso=Decimal("0.75"),
+                    ),
+                )
+                await criar_marco(
+                    session, MarcoCriar(etapa_id=filha.id, nome="Estacas", peso=Decimal("2.00"))
+                )
+                outra_obra = Empreendimento(nome="Borealis")
+                session.add(outra_obra)
+                await session.flush()
+
+                copia = await personalizar_taxonomia(
+                    session,
+                    outra_obra.id,
+                    TaxonomiaPersonalizar(origem_taxonomia_id=taxonomia.id),
+                )
+
+                etapas = {
+                    e.nome: e.peso
+                    for e in await session.scalars(
+                        select(Etapa).where(Etapa.taxonomia_id == copia.id)
+                    )
+                }
+                assert etapas == {"Estrutura": Decimal("5.00"), "Fundação": Decimal("0.75")}
+                marcos = {
+                    m.nome: m.peso
+                    for m in await session.scalars(
+                        select(Marco)
+                        .join(Etapa, Marco.etapa_id == Etapa.id)
+                        .where(Etapa.taxonomia_id == copia.id)
+                    )
+                }
+                assert marcos == {"Lajes": Decimal("3.25"), "Estacas": Decimal("2.00")}
+        finally:
+            await engine.dispose()
+
+    asyncio.run(executar())
+
+
 def test_percentual_acompanha_transicoes_e_historico():
     async def executar():
         engine, factory = await cenario()
@@ -171,7 +225,8 @@ def test_percentual_acompanha_transicoes_e_historico():
                 ).all()
                 assert [(h.percentual_anterior, h.percentual_novo) for h in historico] == [
                     (Decimal("0.00"), Decimal("0.00")),
-                    (Decimal("0.00"), Decimal("100.00")),
+                    # O percentual parcial (40%) fica registrado na conclusão.
+                    (Decimal("40.00"), Decimal("100.00")),
                     (Decimal("100.00"), Decimal("0.00")),
                 ]
                 lido = HistoricoProgressoMarcoLer.model_validate(historico[1])

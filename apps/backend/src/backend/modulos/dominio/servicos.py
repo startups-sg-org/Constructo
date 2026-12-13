@@ -402,6 +402,7 @@ async def personalizar_taxonomia(
             descricao_tecnica=etapa_origem.descricao_tecnica,
             descricao_cliente=etapa_origem.descricao_cliente,
             ordem=etapa_origem.ordem,
+            peso=etapa_origem.peso,
         )
         session.add(etapa)
         await session.flush()
@@ -424,6 +425,7 @@ async def personalizar_taxonomia(
                 descricao_tecnica=marco.descricao_tecnica,
                 descricao_cliente=marco.descricao_cliente,
                 ordem=marco.ordem,
+                peso=marco.peso,
             )
             for marco in marcos
         )
@@ -959,6 +961,7 @@ async def alterar_estado(
         raise ValueError("Progresso inexistente")
     validar_transicao(EstadoMarco(progresso.status), novo)
     anterior = EstadoMarco(progresso.status)
+    percentual_anterior = progresso.percentual_execucao
     instante = _em_utc(agora or datetime.now(UTC))
     if novo == EstadoMarco.EM_ANDAMENTO:
         progresso.iniciado_em = progresso.iniciado_em or instante
@@ -975,6 +978,8 @@ async def alterar_estado(
                 progresso_marco_id=progresso.id,
                 status_anterior=anterior,
                 status_novo=novo,
+                percentual_anterior=percentual_anterior,
+                percentual_novo=progresso.percentual_execucao,
                 alterado_por=usuario_id,
                 alterado_em=instante,
                 observacao=observacao,
